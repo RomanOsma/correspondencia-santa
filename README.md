@@ -1,5 +1,9 @@
 # 🎅 La Correspondencia de Santa — versión final
 
+![Correspondencia de Santa: web navideña con Gemini como Santa y cartas en Firestore](assets/banner-santa.png)
+
+**Demo en vivo:** https://correspondencia-santa-897856404371.us-central1.run.app (Cloud Run; puede tardar unos segundos en responder si el servicio estaba dormido)
+
 Web donde los niños escriben su carta a Santa y reciben la respuesta del Polo Norte.
 
 Esta carpeta es la **versión mejorada/final** del proyecto. La carpeta original
