@@ -1,0 +1,20 @@
+# Dependencias y artefactos de build (no se suben a Google Cloud)
+node_modules/
+.next/
+out/
+build/
+
+# Control de versiones y secretos
+.git/
+.gitignore
+.env
+.env.local
+.env*.local
+
+# Datos locales de desarrollo (Clase 3 sin Firestore)
+data/
+
+# Documentación y notas
+*.md
+docs/
+SPEC.md

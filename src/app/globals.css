@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-christmas-night text-slate-800 antialiased min-h-screen selection:bg-christmas-gold selection:text-christmas-darkgreen;
+    background-image: 
+      radial-gradient(circle at 50% 0%, rgba(196, 30, 58, 0.15) 0%, transparent 60%),
+      radial-gradient(circle at 100% 100%, rgba(22, 91, 51, 0.2) 0%, transparent 50%),
+      radial-gradient(circle at 0% 100%, rgba(212, 175, 55, 0.1) 0%, transparent 50%);
+  }
+}
+
+.parchment-bg {
+  background-color: #f7eed7;
+  background-image: radial-gradient(#e5d4b0 1px, transparent 1px);
+  background-size: 16px 16px;
+  box-shadow: inset 0 0 30px rgba(139, 69, 19, 0.15), 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+}
+
+.stamp-border {
+  border: 4px dashed #C41E3A;
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 15px rgba(212, 175, 55, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(212, 175, 55, 0.8);
+  }
+}
+
+.gold-glow {
+  animation: pulseGlow 3s infinite ease-in-out;
+}
+
+/* Custom Scrollbar for parchment view */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(139, 69, 19, 0.1);
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #C41E3A;
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #8B0000;
+}
