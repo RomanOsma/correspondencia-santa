@@ -25,16 +25,16 @@ export interface ResultadoMultimedia {
   modeloAudio: string;
 }
 
-function clienteVertex() {
+function clienteVertex(ubicacion?: string) {
   const project =
     process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || undefined;
   if (!project) return null;
-  const location = process.env.GOOGLE_CLOUD_LOCATION || 'global';
+  const location = ubicacion || process.env.GOOGLE_CLOUD_LOCATION || 'global';
   return { project, location };
 }
 
-async function crearCliente() {
-  const datos = clienteVertex();
+async function crearCliente(ubicacion?: string) {
+  const datos = clienteVertex(ubicacion);
   if (!datos) return null;
   const { GoogleGenAI } = await import('@google/genai');
   return new GoogleGenAI({ vertexai: true, project: datos.project, location: datos.location });
@@ -70,7 +70,8 @@ async function generarImagenRegalo(
   carta: CartaParaPrompt,
 ): Promise<{ imagen: MediaItem | null; costeUsd: number; modelo: string }> {
   const modelo = process.env.IMAGEN_MODEL || 'imagen-4.0-generate-001';
-  const ai = await crearCliente();
+  // Imagen NO esta en la ubicacion 'global' (404): necesita region.
+  const ai = await crearCliente(process.env.IMAGEN_LOCATION || 'us-central1');
   if (!ai) return { imagen: null, costeUsd: 0, modelo };
   const deseos = carta.deseos.trim().slice(0, 300);
   const respuesta: any = await ai.models.generateImages({
