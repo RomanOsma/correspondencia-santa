@@ -40,10 +40,15 @@ async function crearCliente(ubicacion?: string) {
   return new GoogleGenAI({ vertexai: true, project: datos.project, location: datos.location });
 }
 
-function costeImagen(modelo: string): number {
-  if (modelo.includes('ultra')) return 0.06;
-  if (modelo.includes('fast')) return 0.02;
-  return 0.04; // Imagen 4 estandar
+/**
+ * Coste estimado de la imagen segun los tokens de salida del modelo.
+ * gemini-2.5-flash-image: tokens de imagen a 30 $/M (~1290 tokens/imagen
+ * => ~0,039 $/imagen). Otros modelos de imagen caen en la misma escala.
+ */
+function costeImagenDesdeUso(modelo: string, tokensSalida: number): number {
+  void modelo;
+  const coste = (tokensSalida / 1_000_000) * 30;
+  return Math.round(coste * 1_000_000) / 1_000_000;
 }
 
 /** Envuelve PCM 16-bit mono en cabecera WAV para poder reproducirlo en web. */
@@ -69,33 +74,35 @@ function envolverWavPcm16(datosBase64: string, sampleRate = 24000): string {
 async function generarImagenRegalo(
   carta: CartaParaPrompt,
 ): Promise<{ imagen: MediaItem | null; costeUsd: number; modelo: string }> {
-  const modelo = process.env.IMAGEN_MODEL || 'imagen-4.0-generate-001';
-  // Imagen NO esta en la ubicacion 'global' (404): necesita region.
-  const ai = await crearCliente(process.env.IMAGEN_LOCATION || 'us-central1');
+  // Los endpoints predict de Imagen se retiraron el 30-jun-2026 (404 en
+  // global y en regiones). El camino vigente es generateContent con un
+  // modelo Gemini de imagen, que si esta disponible en 'global'.
+  const modelo = process.env.IMAGEN_MODEL || 'gemini-2.5-flash-image';
+  const ai = await crearCliente();
   if (!ai) return { imagen: null, costeUsd: 0, modelo };
   const deseos = carta.deseos.trim().slice(0, 300);
-  const respuesta: any = await ai.models.generateImages({
+  const respuesta: any = await ai.models.generateContent({
     model: modelo,
-    prompt:
+    contents:
       `Ilustración navideña cálida y mágica para una carta de Santa Claus: ` +
       `un taller acogedor del Polo Norte con renos y duendes preparando con ` +
-      `carino este regalo: ${deseos}. Ambiente de cuento, luz dorada, sin texto ni letras en la imagen.`,
+      `cariño este regalo: ${deseos}. Ambiente de cuento, luz dorada, sin texto ni letras en la imagen.`,
     config: {
-      numberOfImages: 1,
-      aspectRatio: '4:3',
-      outputMimeType: 'image/jpeg',
-      outputCompressionQuality: 80,
-      addWatermark: false,
-    },
+      responseModalities: ['IMAGE'],
+      imageConfig: { aspectRatio: '4:3' },
+    } as any,
   });
-  const imagen = respuesta?.generatedImages?.[0]?.image;
-  if (!imagen?.imageBytes) return { imagen: null, costeUsd: 0, modelo };
+  const parte = (respuesta?.candidates?.[0]?.content?.parts ?? []).find(
+    (p: any) => p?.inlineData?.data || p?.inline_data?.data,
+  );
+  const datos = parte?.inlineData?.data || parte?.inline_data?.data;
+  if (!datos) return { imagen: null, costeUsd: 0, modelo };
   return {
     imagen: {
-      mimeType: imagen.mimeType || 'image/jpeg',
-      datosBase64: imagen.imageBytes,
+      mimeType: parte.inlineData.mimeType || parte.inline_data.mimeType || 'image/png',
+      datosBase64: datos,
     },
-    costeUsd: costeImagen(modelo),
+    costeUsd: costeImagenDesdeUso(modelo, respuesta?.usageMetadata?.candidatesTokenCount ?? 1290),
     modelo,
   };
 }
@@ -154,7 +161,7 @@ export async function generarMultimedia(
   const imagenRes =
     img.status === 'fulfilled'
       ? img.value
-      : { imagen: null, costeUsd: 0, modelo: process.env.IMAGEN_MODEL || 'imagen-4.0-generate-001' };
+      : { imagen: null, costeUsd: 0, modelo: process.env.IMAGEN_MODEL || 'gemini-2.5-flash-image' };
   const audioRes =
     aud.status === 'fulfilled'
       ? aud.value
