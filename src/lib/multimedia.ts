@@ -111,7 +111,7 @@ async function generarAudioCarta(
   texto: string,
 ): Promise<{ audio: MediaItem | null; costeUsd: number; modelo: string }> {
   const modelo = process.env.TTS_MODEL || 'gemini-2.5-flash-preview-tts';
-  const voz = process.env.TTS_VOICE || 'Kore';
+  const voz = process.env.TTS_VOICE || 'Charon'; // voz masculina profunda
   const ai = await crearCliente();
   if (!ai) return { audio: null, costeUsd: 0, modelo };
   // Acotar el texto leido (primeros ~1800 caracteres, ~90 s de audio)
