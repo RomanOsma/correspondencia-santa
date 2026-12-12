@@ -34,6 +34,13 @@ export interface CartaGuardada {
   tokensPensamiento?: number;
   tokensTotales?: number;
   costeEstimadoUsd?: number;
+  // Version extendida (imagen + audio): solo contadores y estado del correo.
+  // Nunca se guarda el email ni los binarios en la ficha de la carta.
+  versionExtendida?: boolean;
+  costeMultimediaUsd?: number;
+  modeloImagen?: string;
+  modeloAudio?: string;
+  correoEnviado?: boolean;
   guardadoEn: string; // 'firestore' | 'local'
   fecha: string; // ISO
 }

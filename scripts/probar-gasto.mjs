@@ -12,6 +12,7 @@
  *
  * Uso:
  *   node scripts/probar-gasto.mjs --cartas=100 --paralelo=10 --url=https://TU-URL.run.app
+ *   node scripts/probar-gasto.mjs --cartas=10 --paralelo=3 --extendida --url=https://TU-URL.run.app
  *   node scripts/probar-gasto.mjs --cartas=5 --paralelo=1 --local   (solo si
  *     quieres gastar a proposito la clave local de tu .env.local)
  * Variables: SANTA_URL. Sin --url ni SANTA_URL el script se niega a correr,
@@ -32,6 +33,7 @@ if (!destinoExplicito && !args.local) {
   process.exit(2);
 }
 const base = (destinoExplicito ?? 'http://localhost:3000').replace(/\/$/, '');
+const extendida = 'extendida' in args;
 
 async function enviarCarta(i) {
   const respuesta = await fetch(`${base}/api/carta`, {
@@ -44,8 +46,10 @@ async function enviarCarta(i) {
       comportamiento: 'Excelente',
       deseos: 'Un telescopio para ver las estrellas',
       mensaje: 'Carta sintetica de prueba para medir el gasto del experimento.',
+      // Sin email a proposito: la extendida se mide en pantalla, sin envio real
+      ...(extendida ? { versionExtendida: true } : {}),
     }),
-    signal: AbortSignal.timeout(180_000),
+    signal: AbortSignal.timeout(extendida ? 280_000 : 180_000),
   });
   const datos = await respuesta.json().catch(() => ({}));
   return { estado: respuesta.status, datos };
@@ -63,6 +67,10 @@ let costeUsd = 0;
 let viaVertex = 0;
 let viaGeminiApi = 0;
 const porModelo = {};
+let costeMultimediaUsd = 0;
+let imagenesRecibidas = 0;
+let audiosRecibidos = 0;
+let bytesMultimedia = 0;
 
 for (let desde = 1; desde <= total; desde += paralelo) {
   const lote = Array.from(
@@ -86,6 +94,18 @@ for (let desde = 1; desde <= total; desde += paralelo) {
     if (m.via === 'vertex') viaVertex++;
     if (m.via === 'gemini-api') viaGeminiApi++;
     if (m.modeloUsado) porModelo[m.modeloUsado] = (porModelo[m.modeloUsado] ?? 0) + 1;
+    const mm = r.value.datos.multimedia;
+    if (mm) {
+      costeMultimediaUsd += mm.costeMultimediaUsd ?? 0;
+      if (mm.imagen?.datosBase64) {
+        imagenesRecibidas++;
+        bytesMultimedia += Math.round(mm.imagen.datosBase64.length * 0.75);
+      }
+      if (mm.audio?.datosBase64) {
+        audiosRecibidos++;
+        bytesMultimedia += Math.round(mm.audio.datosBase64.length * 0.75);
+      }
+    }
   }
   console.log(`...hechas ${Math.min(desde + paralelo - 1, total)}/${total}`);
 }
@@ -100,10 +120,16 @@ console.log(`via vertex: ${viaVertex} | via gemini-api: ${viaGeminiApi}`);
 console.log(`modelos: ${JSON.stringify(porModelo)}`);
 console.log(`tiempo total: ${segundos} s`);
 console.log(`tokens entrada: ${tokensEntrada} | salida: ${tokensSalida} | pensamiento: ${tokensPensamiento}`);
-console.log(`coste estimado IA: ${costeUsd.toFixed(6)} USD`);
-if (costeMedio > 0) {
-  console.log(`coste medio por carta IA: ${costeMedio.toFixed(6)} USD`);
-  console.log(`proyeccion: 5 USD equivalen a aprox. ${Math.floor(5 / costeMedio)} cartas IA`);
+console.log(`coste estimado IA (texto): ${costeUsd.toFixed(6)} USD`);
+if (extendida) {
+  console.log(`coste multimedia (imagen+audio): ${costeMultimediaUsd.toFixed(6)} USD`);
+  console.log(`imagenes recibidas: ${imagenesRecibidas} | audios recibidos: ${audiosRecibidos} | bytes multimedia: ${bytesMultimedia}`);
+}
+const costeTotal = costeUsd + costeMultimediaUsd;
+const costeTotalMedio = conGemini > 0 ? costeTotal / conGemini : 0;
+if (costeTotalMedio > 0) {
+  console.log(`coste TOTAL medio por carta: ${costeTotalMedio.toFixed(6)} USD`);
+  console.log(`proyeccion: 5 USD equivalen a aprox. ${Math.floor(5 / costeTotalMedio)} cartas`);
 } else {
   console.log('coste medio: sin datos (revisa que haya metricas y que la IA responda)');
 }

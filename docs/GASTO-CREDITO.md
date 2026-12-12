@@ -77,35 +77,43 @@ Antigravity (IDE/CLI/app) tiene su propia cuota (%) y no toca estos creditos
 salvo que pongas tu API key en ajustes (App/CLI; en el IDE no se puede).
 Los creditos son solo para servicios de Google Cloud del proyecto enlazado.
 
-## Fase 2 propuesta: carta multimedia por correo (diseno, no implementado)
+## Fase 2: version extendida con imagen y audio (implementado en esta rama)
 
-Idea: la web sigue respondiendo la carta al instante (modo normal). Como
-extra opcional, un adulto (madre/padre/tutor) puede marcar "Enviarme la carta
-personalizada por correo" y dejar su email. Un trabajo en segundo plano
-(Cloud Tasks) genera las piezas y envia un correo con enlaces temporales:
+Idea: la web sigue respondiendo la carta normal. Como extra opcional
+(checkbox en el formulario), Santa genera ademas la ilustracion del regalo
+y el audio leyendo la respuesta, y los muestra en pantalla. Si hay un
+proveedor de correo configurado (SendGrid), tambien los envia adjuntos al
+correo de un adulto que se indique en el formulario:
 
 1. Carta de Santa ya generada (texto, modo Pro de esta rama).
 2. Imagen del regalo deseado con Vertex AI Imagen (~0,04 $/imagen).
 3. Audio de la respuesta leida en voz alta (Cloud TTS / Gemini TTS).
 4. Opcional y solo en pruebas: clip de video de ~8 s con Veo (~0,80 $/clip).
 
-Piezas guardadas en Cloud Storage, correo con enlaces firmados de caducidad
-7 dias. Por que en segundo plano: la imagen tarda 10-30 s y el video minutos;
-dentro de la peticion web darian timeout y Cloud Run puede cortar el proceso
-al responder. Por correo el niño no espera y la familia conserva la carta.
+En esta primera version las piezas se devuelven en la propia respuesta
+(la imagen y el audio se ven/escuchan en pantalla; por correo van como
+adjuntos si SendGrid esta configurado). Imagen y audio van en paralelo
+tras la carta: suman ~20-60 s a la espera. El video, en cambio, tarda
+minutos y dentro de una peticion web daria timeout: por eso queda fuera.
 
-Coste por carta multimedia: sin video ~0,05-0,08 $ (unas 60-100 cartas
-consumen los 5 $); con video ~0,86 $ (los 5 $ son unos 6 clips). Es la
-palanca rapida de gasto, pero la generacion en serie es el cuello de botella,
-no el dinero.
+Coste por carta extendida (sin video): carta Pro ~0,033 $ + imagen
+~0,04 $ + audio ~0,02-0,04 $ = ~0,09-0,11 $ por unidad. Con video
+serian ~0,86 $ por unidad (los 5 $ en unos 6 clips).
 
-Pendiente de decidir antes de implementar:
+Estado tras la decision de esta noche:
 
-- Proveedor de correo: SendGrid (alta rapida; verificar remitente/dominio
-  SPF/DKIM para que no caiga en spam) o Gmail API con OAuth propio.
-- Privacidad de menores: solo email de un adulto con casilla de
-  consentimiento, aviso de privacidad, enlaces que caducan y borrado de
-  medios. Nada de guardar emails de niños como destinatarios directos.
-- Tiempo estimado: imagen+audio por correo, 2-4 h con pruebas; video
-  asincrono, 2-4 h mas. Por eso esta noche se despliega primero la version
-  normal Pro y esta fase iria despues, con cuenta de facturacion normal.
+- Imagen y audio: implementados en `src/lib/multimedia.ts` (Vertex AI,
+  en paralelo tras la carta; si fallan, la carta normal llega igual).
+  Coste medido por carta extendida en las pruebas: ver salida de
+  `scripts/probar-gasto.mjs --extendida`.
+- Correo: implementado en `src/lib/correo.ts` via SendGrid REST, pero
+  **apagado por defecto**: sin `SENDGRID_API_KEY` + `SENDGRID_FROM` en el
+  entorno no se envia nada (la extendida se ve en pantalla). Para
+  activarlo: cuenta SendGrid, remitente verificado (SP/DKIM), secreto
+  `sendgrid-api-key` en Secret Manager y variable `SENDGRID_FROM`.
+  El email solo se usa para ese envio; no se guarda en la ficha.
+- Video (Veo): NO implementado. Es asincrono (minutos) y necesitaria
+  Cloud Tasks + polling + almacenamiento; queda como fase siguiente.
+- Privacidad de menores: el campo de correo pide el de un adulto y se
+  explica en el formulario que no se guarda. Nada de emails de ninos
+  como destinatarios directos.
