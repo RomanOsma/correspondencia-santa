@@ -21,7 +21,11 @@ param(
   [string]$Modelo = 'gemini-3.1-pro-preview',
   [string]$UsarVertex = '1',
   [int]$MaxOutputTokens = 4096,
-  [string]$RespuestaLarga = '1'
+  [string]$RespuestaLarga = '1',
+  # Correo extendido opcional (SendGrid): remitente verificado. Si se pasa,
+  # el script pedira la clave oculta y la guardara como secreto. Sin este
+  # parametro no se envia ningun correo (la extendida se ve en pantalla).
+  [string]$SendGridFrom = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -111,6 +115,37 @@ try {
   $apiKey = $null
 }
 
+# 4b) SendGrid opcional -> Secret Manager (oculta). Solo si -SendGridFrom.
+$sendGridSecretArg = $null
+if (-not [string]::IsNullOrWhiteSpace($SendGridFrom)) {
+  $secureSendGrid = Read-Host 'Pega tu SENDGRID_API_KEY (no se mostrara)' -AsSecureString
+  $bstr2 = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureSendGrid)
+  try { $sendGridKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr2) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr2) }
+  if (-not [string]::IsNullOrWhiteSpace($sendGridKey)) {
+    $tmpSendGrid = Join-Path $env:TEMP 'santa-sendgrid-key.tmp'
+    try {
+      Set-Content -Path $tmpSendGrid -Value $sendGridKey -NoNewline -Encoding Ascii
+      $ErrorActionPreference = 'Continue'
+      gcloud secrets describe sendgrid-api-key --project=$ProjectId *> $null
+      $secretoSgExiste = ($LASTEXITCODE -eq 0)
+      $ErrorActionPreference = 'Stop'
+      if (-not $secretoSgExiste) {
+        Invoke-Gcloud -Paso 'Creando el secreto sendgrid-api-key' -Argumentos @(
+          'secrets', 'create', 'sendgrid-api-key', "--project=$ProjectId", '--replication-policy=automatic'
+        )
+      }
+      Invoke-Gcloud -Paso 'Guardando la clave de SendGrid en Secret Manager' -Argumentos @(
+        'secrets', 'versions', 'add', 'sendgrid-api-key', "--data-file=$tmpSendGrid", "--project=$ProjectId"
+      )
+      $sendGridSecretArg = 'SENDGRID_API_KEY=sendgrid-api-key:latest'
+    } finally {
+      Remove-Item $tmpSendGrid -ErrorAction SilentlyContinue
+      $sendGridKey = $null
+    }
+  }
+}
+
 # 5) Permisos para la cuenta de servicio de Cloud Run
 $numeroProyecto = gcloud projects describe $ProjectId --format="value(projectNumber)"
 $cuentaServicio = "$numeroProyecto-compute@developer.gserviceaccount.com"
@@ -125,13 +160,19 @@ foreach ($rol in @('roles/secretmanager.secretAccessor', 'roles/datastore.user',
 $adminToken = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N').Substring(0, 16)
 
 # 7) Despliegue en Cloud Run (escala a cero: capa gratuita)
+$envVars = "USE_FIRESTORE=1,GOOGLE_CLOUD_PROJECT=$ProjectId,FIRESTORE_COLLECTION=cartas,ADMIN_TOKEN=$adminToken,GEMINI_MODEL=$Modelo,SANTA_USAR_VERTEX=$UsarVertex,GEMINI_MAX_OUTPUT_TOKENS=$MaxOutputTokens,SANTA_RESPUESTA_LARGA=$RespuestaLarga"
+$secretVars = 'GEMINI_API_KEY=gemini-api-key:latest'
+if ($sendGridSecretArg) {
+  $envVars += ",SENDGRID_FROM=$SendGridFrom"
+  $secretVars += ",$sendGridSecretArg"
+}
 Invoke-Gcloud -Paso 'Desplegando en Cloud Run (puede tardar unos minutos)' -Argumentos @(
   'run', 'deploy', $Service,
   "--project=$ProjectId", "--region=$Region", '--source=.',
   '--allow-unauthenticated', '--min-instances=0', '--max-instances=2',
   '--cpu=1', '--memory=512Mi',
-  '--set-env-vars', "USE_FIRESTORE=1,GOOGLE_CLOUD_PROJECT=$ProjectId,FIRESTORE_COLLECTION=cartas,ADMIN_TOKEN=$adminToken,GEMINI_MODEL=$Modelo,SANTA_USAR_VERTEX=$UsarVertex,GEMINI_MAX_OUTPUT_TOKENS=$MaxOutputTokens,SANTA_RESPUESTA_LARGA=$RespuestaLarga",
-  '--set-secrets', 'GEMINI_API_KEY=gemini-api-key:latest'
+  '--set-env-vars', $envVars,
+  '--set-secrets', $secretVars
 )
 
 $url = gcloud run services describe $Service --project=$ProjectId --region=$Region --format="value(status.url)"
