@@ -4,6 +4,8 @@
 
 **Demo en vivo:** https://correspondencia-santa-897856404371.us-central1.run.app (Cloud Run; puede tardar unos segundos en responder si el servicio estaba dormido)
 
+![Captura de la web de la Correspondencia de Santa en local: formulario de la carta y buzón de respuestas](docs/demo-santa.png)
+
 Web donde los niños escriben su carta a Santa y reciben la respuesta del Polo Norte.
 
 Esta carpeta es la **versión mejorada/final** del proyecto. La carpeta original
