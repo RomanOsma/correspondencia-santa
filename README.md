@@ -15,7 +15,7 @@ Esta carpeta es la **versión mejorada/final** del proyecto. La carpeta original
 
 Respuesta de Santa a una carta de ejemplo:
 
-![Carta respondida por Santa en pergamino, con el formulario a la izquierda](docs/demo-santa1.png)
+![Carta respondida por Santa en pergamino, con el formulario a la izquierda](docs/demo-santa2.png)
 
 Cartas guardadas consultadas desde la administración (Firestore):
 
