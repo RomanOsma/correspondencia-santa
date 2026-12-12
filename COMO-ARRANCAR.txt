@@ -1,0 +1,233 @@
+GUÍA COMPLETA: LA CORRESPONDENCIA DE SANTA
+==========================================
+Léeme dentro de un mes sin acordarte de nada: aquí está todo el proceso.
+El resumen de 1 minuto va primero; el detalle, después.
+
+--------------------------------------------------------------------
+TL;DR — SIEMPRE QUE VUELVAS, HAZ ESTO (en PowerShell)
+--------------------------------------------------------------------
+    cd D:\proyectos\correspondencia-santa
+    npm run dev
+
+Espera a que ponga "Ready" y abre:  http://localhost:3000
+Para parar: Ctrl+C en esa terminal.
+
+Solo la PRIMERA vez (o si falta node_modules):  npm install
+Solo si quieres IA real (Gemini): ver sección 4 (script de clave).
+
+--------------------------------------------------------------------
+1) QUÉ ES ESTO Y DÓNDE VIVE CADA COSA
+--------------------------------------------------------------------
+- Carpeta definitiva de trabajo:  D:\proyectos\correspondencia-santa
+  (esta es la copia que tienes que usar).
+- Repo en GitHub (fuente de verdad del código):
+  https://github.com/RomanOsma/correspondencia-santa   (tag v1.0.0)
+- Escritorio\correspondencia-santa\ : copia anterior de la primera
+  versión + la carpeta correspondencia-santa-final. Es una copia en
+  GitHub también; si dudas entre dos carpetas, trabaja en la de D: y
+  haz "git pull" allí para tener lo último (ver sección 12).
+- Este fichero (COMO-ARRANCAR.txt) está versionado en el repo: si
+  clonas de cero en otro PC, aquí estará tu guía. La documentación
+  permanente del proyecto es README.md y SPEC.md, en esta carpeta.
+
+El proyecto: web en Next.js donde cualquiera escribe su carta a Santa
+y recibe la respuesta del Polo Norte. La respuesta la genera Gemini
+convertido en Santa (Clase 2) y las cartas se guardan en una base de
+datos (Clase 3). Sin clave de Gemini, responde una plantilla clásica
+y guarda en local: la web nunca se queda muda.
+
+--------------------------------------------------------------------
+2) REQUISITOS EN UN PC NUEVO
+--------------------------------------------------------------------
+- Node.js 20 o superior:  https://nodejs.org  (versión LTS)
+- Git:                    https://git-scm.com
+- Un navegador (Chrome/Edge/Firefox)
+
+Comprobar en PowerShell:
+    node --version
+    npm --version
+    git --version
+
+Si "npm" no se reconoce, falta Node.js: instálalo y abre una
+terminal NUEVA de PowerShell (las viejas no refrescan el PATH).
+
+--------------------------------------------------------------------
+3) PRIMERA VEZ (PC NUEVO O CARPETA BORRADA)
+--------------------------------------------------------------------
+    git clone https://github.com/RomanOsma/correspondencia-santa.git D:\proyectos\correspondencia-santa
+    cd D:\proyectos\correspondencia-santa
+    npm install
+
+"npm install" descarga las dependencias en node_modules (tarda un
+minuto). Solo hace falta la primera vez o si borras node_modules.
+
+--------------------------------------------------------------------
+4) CONFIGURAR GEMINI (CLAVE DE API) — OPCIONAL PERO RECOMENDADO
+--------------------------------------------------------------------
+Sin clave la web funciona con la plantilla. Con clave, Santa responde
+con IA de verdad (tarda ~10-40 s por carta, es normal).
+
+Dónde se crea la clave:
+  https://aistudio.google.com/apikey  ->  Create API key
+  Restringe la API a "Generative Language API" (la API de Gemini).
+  NO uses una clave restringida a "Agent Platform API" (Vertex):
+  nuestro código llama a generativelanguage.googleapis.com.
+
+Forma A — Script (recomendada, no escribes la clave a mano):
+    cd D:\proyectos\correspondencia-santa
+    powershell -ExecutionPolicy Bypass -File .\scripts\configurar-gemini.ps1
+  Te pide la clave oculta (no se ve al escribir), la VALIDA contra la
+  Gemini API y la guarda en .env.local. Si la clave no vale, no escribe
+  nada. Para cambiar de clave en el futuro: vuelve a correr el script.
+
+Forma B — Manual:
+  Crea el fichero .env.local en la raíz del proyecto con este contenido
+  (en VS Code: botón derecho en la carpeta -> New File -> .env.local):
+      GEMINI_API_KEY=tu-clave
+      GEMINI_MODEL=gemini-3.8-flash
+  (gemini-3.8-flash es el modelo que tu clave tenía disponible.)
+
+IMPORTANTE sobre la clave:
+- Vive SOLO en .env.local (local) o en Secret Manager (nube).
+  Ese fichero está en .gitignore: nunca sube a GitHub.
+- NUNCA la pegues en el chat, en capturas ni en el código.
+- El script viene en el repo (scripts/configurar-gemini.ps1): tras
+  clonar, ejecútalo directamente. La Forma B es el método manual
+  equivalente. La CLAVE en sí nunca va en GitHub: solo en tu
+  .env.local de cada máquina.
+- Tras poner/cambiar la clave: REINICIA el servidor (Ctrl+C y
+  "npm run dev"), porque Next.js lee el .env solo al arrancar.
+- Comprobar: abre http://localhost:3000/api/health
+  -> "geminiConfigurado": true  significa que la clave está activa.
+
+--------------------------------------------------------------------
+5) ARRANCAR EN LOCAL (MODO DESARROLLO, LO NORMAL)
+--------------------------------------------------------------------
+    cd D:\proyectos\correspondencia-santa
+    npm run dev
+
+Espera a "Ready" y abre http://localhost:3000
+Rellena el formulario (nombre y deseos son obligatorios) y pulsa
+"Enviar Carta a Santa Claus". Con Gemini espera 10-40 segundos
+(la primera petición tras estar parado suma el arranque). Sin clave
+responde al instante con la plantilla.
+
+Parar: Ctrl+C en la terminal. Deja solo UN servidor a la vez.
+
+--------------------------------------------------------------------
+6) VER LAS CARTAS GUARDADAS
+--------------------------------------------------------------------
+En local (modo desarrollo):
+  http://localhost:3000/admin/cartas
+  Escribe cualquier texto en el token (p. ej. "local") y pulsa
+  "Cargar cartas". Se guardan en:  D:\proyectos\correspondencia-santa\data\cartas.json
+
+En la nube (cuando está desplegado en Cloud Run):
+  TU_URL/admin/cartas  ->  token = ADMIN_TOKEN que imprimió el script
+  de despliegue (se genera nuevo en cada despliegue; guárdalo tú).
+  O en Google Cloud Console -> Firestore -> proyecto del despliegue
+  -> base (default) -> colección "cartas".
+
+Ojo: los créditos del evento (12 días con Gemini) duraban 24 h
+(proyecto gdp-event-n54flx). Es normal que la URL online haya dejado
+de responder: ver sección 9 para volver a publicarla.
+
+--------------------------------------------------------------------
+7) DÓNDE ESTÁN LAS CLAVES Y LA CONFIGURACIÓN
+--------------------------------------------------------------------
+Fichero .env.local (en la raíz del proyecto, NO se sube a GitHub):
+  GEMINI_API_KEY   Clave de Gemini (sección 4). Sin ella: plantilla.
+  GEMINI_MODEL     Modelo a usar (defecto en código: gemini-3.8-flash).
+
+Variables que solo importan al desplegar (ver README.md y .env.example):
+  USE_FIRESTORE=1            Guardar cartas en Firestore (nube)
+  GOOGLE_CLOUD_PROJECT=...   Proyecto de Google Cloud
+  FIRESTORE_COLLECTION=cartas
+  ADMIN_TOKEN=...            Token para /api/cartas y /admin/cartas
+  En Cloud Run la clave de Gemini va en Secret Manager
+  (secreto "gemini-api-key"), nunca en el código ni en variables sueltas.
+
+--------------------------------------------------------------------
+8) MODO PRODUCCIÓN EN LOCAL (OPCIONAL)
+--------------------------------------------------------------------
+    npm run build
+    npm run start:standalone
+
+Sirve en http://localhost:3000 igual que el modo dev.
+NO uses "node .next/standalone/server.js" a pelo: sin preparar los
+estáticos la página se ve sin estilos ("pelada"). El script
+start:standalone ya copia los CSS antes de arrancar.
+
+--------------------------------------------------------------------
+9) VOLVER A PUBLICAR ONLINE (GOOGLE CLOUD RUN)
+--------------------------------------------------------------------
+Necesitas: Google Cloud CLI con sesión (gcloud auth login) y una
+cuenta de facturación activa (los créditos del evento caducan a las
+24 h; con una cuenta normal, Cloud Run tiene capa gratuita:
+2M peticiones/mes, usando --min-instances=0 como ya hace el script).
+
+    cd D:\proyectos\correspondencia-santa
+    powershell -ExecutionPolicy Bypass -File .\scripts\desplegar-hoy.ps1
+
+El script: crea Firestore si falta, guarda la clave de Gemini en
+Secret Manager (te la pide oculta), da permisos a Cloud Run y
+despliega. Al terminar imprime la URL pública y tu ADMIN_TOKEN
+(guárdalo: sin él no verás la lista de cartas online).
+Comprobar:  TU_URL/api/health debe decir geminiConfigurado=true
+y persistencia=firestore. Detalle completo en README.md.
+
+--------------------------------------------------------------------
+10) SI ALGO FALLA (SOLUCIONES RÁPIDAS)
+--------------------------------------------------------------------
+- "npm no se reconoce" -> Instala Node.js LTS (sección 2) y abre una
+  terminal nueva.
+- Puerto 3000 en uso -> Ya hay un servidor abierto. Ciérralo con
+  Ctrl+C en su terminal y deja solo uno. Para ver quién lo ocupa:
+  Get-NetTCPConnection -LocalPort 3000
+- La página se ve "fea"/sin estilos -> Estás sirviendo el standalone
+  sin preparar los estáticos. Usa "npm run dev" o
+  "npm run start:standalone" (sección 8).
+- Error "Invariant: no direct app page entry found" u otro raro de
+  build -> La carpeta .next quedó corrupta (builds interrumpidos):
+  ciérrala todo, bórrala (Explorador: clic derecho en .next ->
+  Delete) y vuelve a "npm run dev" (se regenera sola).
+- Santa responde con plantilla y no con IA -> /api/health dice
+  geminiConfigurado:false: no hay clave o no reiniciaste tras ponerla.
+  Repite la sección 4 y reinicia el servidor.
+- El script de clave dice que no vale -> Es de Agent Platform o está
+  caducada/borrada: crea una nueva restringida a Gemini API (sec. 4).
+- /admin/cartas no carga cartas en local -> Estás en modo producción
+  sin token. En dev ("npm run dev") cualquier texto vale como token.
+- El servidor tarda mucho en responder la primera carta -> Arranque
+  en frío + Gemini razonando: normal, espera hasta ~1 minuto.
+
+--------------------------------------------------------------------
+11) MAPA RÁPIDO DEL CÓDIGO (por si retomas)
+--------------------------------------------------------------------
+  src/lib/santa.ts         Orden de respuesta: Gemini (clave) ->
+                           Vertex AI (ADC) -> plantilla de respaldo.
+  src/lib/santa-prompt.ts  ⭐ El system prompt de Santa (Clase 2).
+  src/lib/gemini.ts        Llamada REST a Gemini con la clave.
+  src/lib/cartas-store.ts  ⭐ Guardado: Firestore (nube) o
+                           data/cartas.json (local) (Clase 3).
+  src/app/api/carta/       POST: recibe la carta y responde.
+  src/app/api/cartas/      GET: lista de cartas (token).
+  src/app/api/health/      GET: estado (Gemini sí/no, persistencia).
+  src/app/admin/cartas/     Pantalla de administración.
+  src/components/SantaApp.tsx  Formulario + historial en el navegador.
+  scripts/desplegar-hoy.ps1 Despliegue a Cloud Run (sección 9).
+  scripts/configurar-gemini.ps1  Configura tu clave local (.env.local).
+  docs/SYSTEM_PROMPT.md    Prompt explicado (entregable tarea 2).
+  SPEC.md                  Especificación del proyecto.
+  README.md                Documentación completa (GitHub).
+
+--------------------------------------------------------------------
+12) ACTUALIZAR A LA ÚLTIMA VERSIÓN
+--------------------------------------------------------------------
+    cd D:\proyectos\correspondencia-santa
+    git pull
+    npm install        (solo si cambió package.json)
+  y reinicia con "npm run dev".
+
+Y recuerda: esta carpeta (D:\proyectos\correspondencia-santa) es la
+buena. La del Escritorio es la copia de la semana del curso.
