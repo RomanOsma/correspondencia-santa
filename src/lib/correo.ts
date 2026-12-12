@@ -78,6 +78,10 @@ export async function enviarCorreoExtendido(opciones: {
       signal: AbortSignal.timeout(30_000),
     });
     if (res.status === 202) return { enviado: true };
+    // Diagnostico en logs (sin claves): el detalle de SendGrid suele decir
+    // si el remitente no esta verificado o si falta algun permiso.
+    const detalle = (await res.text().catch(() => '')).slice(0, 300);
+    console.error(`SendGrid respondio HTTP ${res.status}: ${detalle}`);
     return { enviado: false, motivo: `proveedor de correo respondio HTTP ${res.status}` };
   } catch (error) {
     console.error('No se pudo enviar el correo extendido:', error);

@@ -114,8 +114,14 @@ async function generarAudioCarta(
   const voz = process.env.TTS_VOICE || 'Charon'; // voz masculina profunda
   const ai = await crearCliente();
   if (!ai) return { audio: null, costeUsd: 0, modelo };
-  // Acotar el texto leido (primeros ~1800 caracteres, ~90 s de audio)
-  const textoLeido = texto.slice(0, 1800);
+  // Acotar el texto leido para no disparar el coste de audio (defecto:
+  // carta completa habitual; variable TTS_MAX_CHARS para ajustarlo).
+  const maxCharsEnv = Number.parseInt(process.env.TTS_MAX_CHARS ?? '', 10);
+  const maxChars =
+    Number.isFinite(maxCharsEnv) && maxCharsEnv >= 500
+      ? Math.min(maxCharsEnv, 12000)
+      : 6000;
+  const textoLeido = texto.slice(0, maxChars);
   const respuesta: any = await ai.models.generateContent({
     model: modelo,
     contents:

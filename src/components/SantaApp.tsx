@@ -197,7 +197,7 @@ export const SantaApp: React.FC = () => {
         data.correo?.enviado
           ? 'Copia extendida enviada a tu correo.'
           : versionExtendida && emailContacto.trim() && data.correo
-            ? 'La versión extendida se muestra en pantalla; el correo se enviará cuando esté activado el proveedor.'
+            ? `No se pudo enviar el correo (${data.correo.motivo ?? 'sin detalle'}). La versión extendida se muestra en pantalla.`
             : null,
       );
       guardarEnHistorial({
