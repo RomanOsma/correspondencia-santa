@@ -13,6 +13,7 @@
  * Uso:
  *   node scripts/probar-gasto.mjs --cartas=100 --paralelo=10 --url=https://TU-URL.run.app
  *   node scripts/probar-gasto.mjs --cartas=10 --paralelo=3 --extendida --url=https://TU-URL.run.app
+ *   node scripts/probar-gasto.mjs --cartas=10 --paralelo=3 --extendida --email=TU@CORREO --url=https://TU-URL.run.app
  *   node scripts/probar-gasto.mjs --cartas=5 --paralelo=1 --local   (solo si
  *     quieres gastar a proposito la clave local de tu .env.local)
  * Variables: SANTA_URL. Sin --url ni SANTA_URL el script se niega a correr,
@@ -34,6 +35,7 @@ if (!destinoExplicito && !args.local) {
 }
 const base = (destinoExplicito ?? 'http://localhost:3000').replace(/\/$/, '');
 const extendida = 'extendida' in args;
+const email = args.email || null;
 
 async function enviarCarta(i) {
   const respuesta = await fetch(`${base}/api/carta`, {
@@ -46,8 +48,11 @@ async function enviarCarta(i) {
       comportamiento: 'Excelente',
       deseos: 'Un telescopio para ver las estrellas',
       mensaje: 'Carta sintetica de prueba para medir el gasto del experimento.',
-      // Sin email a proposito: la extendida se mide en pantalla, sin envio real
-      ...(extendida ? { versionExtendida: true } : {}),
+      // Con --email se envia tambien la copia por correo (SendGrid);
+      // sin el, la extendida se mide solo en pantalla, sin envio real.
+      ...(extendida
+        ? { versionExtendida: true, ...(email ? { emailContacto: email } : {}) }
+        : {}),
     }),
     signal: AbortSignal.timeout(extendida ? 280_000 : 180_000),
   });
@@ -71,6 +76,8 @@ let costeMultimediaUsd = 0;
 let imagenesRecibidas = 0;
 let audiosRecibidos = 0;
 let bytesMultimedia = 0;
+let correosOk = 0;
+let correosFallados = 0;
 
 for (let desde = 1; desde <= total; desde += paralelo) {
   const lote = Array.from(
@@ -94,6 +101,10 @@ for (let desde = 1; desde <= total; desde += paralelo) {
     if (m.via === 'vertex') viaVertex++;
     if (m.via === 'gemini-api') viaGeminiApi++;
     if (m.modeloUsado) porModelo[m.modeloUsado] = (porModelo[m.modeloUsado] ?? 0) + 1;
+    if (r.value.datos.correo) {
+      if (r.value.datos.correo.enviado) correosOk++;
+      else correosFallados++;
+    }
     const mm = r.value.datos.multimedia;
     if (mm) {
       costeMultimediaUsd += mm.costeMultimediaUsd ?? 0;
@@ -124,6 +135,7 @@ console.log(`coste estimado IA (texto): ${costeUsd.toFixed(6)} USD`);
 if (extendida) {
   console.log(`coste multimedia (imagen+audio): ${costeMultimediaUsd.toFixed(6)} USD`);
   console.log(`imagenes recibidas: ${imagenesRecibidas} | audios recibidos: ${audiosRecibidos} | bytes multimedia: ${bytesMultimedia}`);
+  console.log(`correos enviados: ${correosOk} | correos fallados: ${correosFallados}`);
 }
 const costeTotal = costeUsd + costeMultimediaUsd;
 const costeTotalMedio = conGemini > 0 ? costeTotal / conGemini : 0;
