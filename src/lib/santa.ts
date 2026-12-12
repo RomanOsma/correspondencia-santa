@@ -1,6 +1,7 @@
 import { generarRespuestaConGemini } from './gemini';
 import {
   crearMetricas,
+  instruccionExtension,
   maxOutputTokensSanta,
   type MetricasGasto,
 } from './gasto';
@@ -89,7 +90,7 @@ async function generarConVertexAI(
     const ai = new GoogleGenAI({ vertexai: true, project, location });
     const respuesta: any = await ai.models.generateContent({
       model: modelo,
-      contents: buildCartaPrompt(carta),
+      contents: buildCartaPrompt(carta) + instruccionExtension(),
       config: {
         systemInstruction: SANTA_SYSTEM_PROMPT,
         temperature: 0.9,

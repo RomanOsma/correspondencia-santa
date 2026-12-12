@@ -31,7 +31,7 @@ Comprobar cuanto y en que se puede gastar el credito temporal de 5 $ del evento
 | Modelo | Coste aprox. por carta | Cartas aprox. para 5 $ |
 |---|---|---|
 | Pro, carta normal (~650 tok entrada, ~300 salida) | ~0,005 $ | ~1.000 |
-| Pro, carta larga (1500 tok salida) | ~0,024 $ | ~200 |
+| Pro, carta larga (respuesta larga + tope 4096) | ~0,024-0,035 $ | ~140-200 |
 | Flash 3.8 actual (output 500 max) | ~0,0016-0,0035 $ | 1.400-3.000 |
 
 Cloud Run con `min-instances=0` apenas suma: no es la palanca del gasto.
@@ -46,13 +46,21 @@ Cloud Run con `min-instances=0` apenas suma: no es la palanca del gasto.
 3. Crear una API key de Gemini API en AI Studio **bajo ese proyecto**
    (solo Generative Language API). La clave se escribe en la terminal
    cuando la pida el script; nunca en el chat ni en el codigo.
-4. Desplegar la rama experimental:
-   `powershell -ExecutionPolicy Bypass -File .\scripts\desplegar-hoy.ps1 -UsarVertex 1`
-   (ruta Vertex) o `-UsarVertex 0` si prefieres gastar por la API key.
-   Guardar la URL y el `ADMIN_TOKEN` que imprime el script.
+4. Desplegar la rama experimental (defaults ya maximizados: Vertex primero,
+   Pro, respuesta larga, tope 4096):
+   `powershell -ExecutionPolicy Bypass -File .\scripts\desplegar-hoy.ps1`
+   Guardar la URL y el `ADMIN_TOKEN` que imprime el script. OJO: si Vertex
+   fallara, el respaldo es la API key, asi que la clave del paso 3 debe ser
+   del proyecto del credito; si gastara en otro proyecto, no cuenta aqui.
 5. Comprobar `/api/health` (geminiConfigurado/firestore) y una carta manual.
-6. Medir: `node scripts/probar-gasto.mjs --cartas=20 --paralelo=5 --url=TU_URL`
-   y escalar tandas segun el coste medio que imprima.
+6. Medir primero en pequeno y mirar el desglose por via que imprime:
+   `node scripts/probar-gasto.mjs --cartas=5 --paralelo=1 --url=TU_URL`
+   Debe salir `via vertex` mayoritario y modelo Pro. Si sale todo
+   `via gemini-api`, parar: revisar logs de Cloud Run (error de Vertex) y
+   el proyecto de la clave antes de seguir gastando.
+7. Escalar tandas segun coste medio: `--cartas=20 --paralelo=5`, luego
+   `--cartas=100 --paralelo=10`. Parar al llegar a ~4,50 $ estimados
+   (dejar margen: la consola de facturacion va con retraso).
 7. Vigilar en Cloud Console -> Facturacion el gasto real por servicio
    (Gemini/Vertex deberian aparecer; Cloud Run, casi 0).
 

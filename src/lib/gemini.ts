@@ -1,6 +1,7 @@
 import { SANTA_SYSTEM_PROMPT, buildCartaPrompt, type CartaParaPrompt } from './santa-prompt';
 import {
   crearMetricas,
+  instruccionExtension,
   maxOutputTokensSanta,
   timeoutGeminiMs,
   type MetricasGasto,
@@ -39,7 +40,9 @@ export async function generarRespuestaConGemini(
       },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SANTA_SYSTEM_PROMPT }] },
-        contents: [{ role: 'user', parts: [{ text: buildCartaPrompt(carta) }] }],
+        contents: [
+          { role: 'user', parts: [{ text: buildCartaPrompt(carta) + instruccionExtension() }] },
+        ],
         generationConfig: {
           temperature: 0.9,
           maxOutputTokens: maxOutputTokensSanta(),

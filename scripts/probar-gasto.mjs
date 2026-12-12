@@ -11,9 +11,11 @@
  * Sirve justo para eso: extrapolar cuantas cartas equivalen a 5 USD.
  *
  * Uso:
- *   node scripts/probar-gasto.mjs --cartas=20 --paralelo=5
  *   node scripts/probar-gasto.mjs --cartas=100 --paralelo=10 --url=https://TU-URL.run.app
- * Variables: SANTA_URL (defecto http://localhost:3000)
+ *   node scripts/probar-gasto.mjs --cartas=5 --paralelo=1 --local   (solo si
+ *     quieres gastar a proposito la clave local de tu .env.local)
+ * Variables: SANTA_URL. Sin --url ni SANTA_URL el script se niega a correr,
+ * para que nunca dispare por accidente contra tu servidor local.
  */
 const args = Object.fromEntries(
   process.argv.slice(2).map((a) => {
@@ -23,7 +25,13 @@ const args = Object.fromEntries(
 );
 const total = Math.max(1, Number.parseInt(args.cartas ?? '20', 10) || 20);
 const paralelo = Math.max(1, Number.parseInt(args.paralelo ?? '5', 10) || 5);
-const base = (args.url ?? process.env.SANTA_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+const destinoExplicito = args.url ?? process.env.SANTA_URL;
+if (!destinoExplicito && !args.local) {
+  console.error('Falta destino: pasa --url=https://TU-URL.run.app (o SANTA_URL).');
+  console.error('Para usar tu localhost a proposito, anade --local.');
+  process.exit(2);
+}
+const base = (destinoExplicito ?? 'http://localhost:3000').replace(/\/$/, '');
 
 async function enviarCarta(i) {
   const respuesta = await fetch(`${base}/api/carta`, {
@@ -52,6 +60,9 @@ let tokensEntrada = 0;
 let tokensSalida = 0;
 let tokensPensamiento = 0;
 let costeUsd = 0;
+let viaVertex = 0;
+let viaGeminiApi = 0;
+const porModelo = {};
 
 for (let desde = 1; desde <= total; desde += paralelo) {
   const lote = Array.from(
@@ -72,6 +83,9 @@ for (let desde = 1; desde <= total; desde += paralelo) {
     tokensSalida += m.tokensSalida ?? 0;
     tokensPensamiento += m.tokensPensamiento ?? 0;
     costeUsd += m.costeEstimadoUsd ?? 0;
+    if (m.via === 'vertex') viaVertex++;
+    if (m.via === 'gemini-api') viaGeminiApi++;
+    if (m.modeloUsado) porModelo[m.modeloUsado] = (porModelo[m.modeloUsado] ?? 0) + 1;
   }
   console.log(`...hechas ${Math.min(desde + paralelo - 1, total)}/${total}`);
 }
@@ -82,6 +96,8 @@ console.log('\n=== RESUMEN DE GASTO (solo contadores) ===');
 console.log(`destino: ${base}`);
 console.log(`cartas enviadas: ${total} | ok: ${ok} | fallos: ${fallos}`);
 console.log(`fuente gemini: ${conGemini} | plantilla: ${conPlantilla}`);
+console.log(`via vertex: ${viaVertex} | via gemini-api: ${viaGeminiApi}`);
+console.log(`modelos: ${JSON.stringify(porModelo)}`);
 console.log(`tiempo total: ${segundos} s`);
 console.log(`tokens entrada: ${tokensEntrada} | salida: ${tokensSalida} | pensamiento: ${tokensPensamiento}`);
 console.log(`coste estimado IA: ${costeUsd.toFixed(6)} USD`);

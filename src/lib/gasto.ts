@@ -100,6 +100,22 @@ export function maxOutputTokensSanta(): number {
   return 1500;
 }
 
+/**
+ * Instruccion opcional de respuesta larga (experimento de gasto).
+ * Variable: SANTA_RESPUESTA_LARGA=1. Sin ella, la carta es la normal.
+ * Con ella se pide una carta extensa (900-1100 palabras) para que la
+ * salida, que es lo caro en un modelo Pro, sea realmente larga.
+ */
+export function instruccionExtension(): string {
+  if (process.env.SANTA_RESPUESTA_LARGA !== '1') return '';
+  return (
+    '\n\nModo experimento: escribe una respuesta muy extensa y detallada, ' +
+    'de unas 900 a 1100 palabras, incluyendo la despedida de Santa. ' +
+    'Desarrolla cada deseo y cada palabra del niño con cariño, recuerdos ' +
+    'del Polo Norte y consejos, sin repetir frases.'
+  );
+}
+
 /** Margen para modelos Pro razonando. Variable: GEMINI_TIMEOUT_MS. */
 export function timeoutGeminiMs(): number {
   const n = Number.parseInt(process.env.GEMINI_TIMEOUT_MS ?? '', 10);
