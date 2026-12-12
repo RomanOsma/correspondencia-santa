@@ -11,6 +11,16 @@ Web donde los niños escriben su carta a Santa y reciben la respuesta del Polo N
 Esta carpeta es la **versión mejorada/final** del proyecto. La carpeta original
 (`correspondencia-santa/`) no se ha tocado.
 
+## Capturas
+
+Respuesta de Santa a una carta de ejemplo:
+
+![Carta respondida por Santa en pergamino, con el formulario a la izquierda](docs/demo-santa1.png)
+
+Cartas guardadas consultadas desde la administración (Firestore):
+
+![Panel de administración con la lista de cartas guardadas en la base de datos](docs/demo-santa3.png)
+
 ## Qué hace cada clase del curso
 
 | Clase | Qué implementa esta versión |
