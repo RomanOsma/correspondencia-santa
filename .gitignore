@@ -32,3 +32,6 @@ data/
 # secretos
 .env.local
 .env*.local
+
+# capturas privadas con datos de cartas de prueba (no publicarlas)
+docs/demo-santa[0-9].png
