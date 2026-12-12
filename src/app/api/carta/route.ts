@@ -67,11 +67,11 @@ export async function POST(req: Request) {
 
     // Clase 2: Santa responde con Gemini (clave API o Vertex AI) y, si no
     // es posible, con la plantilla clásica. Ver src/lib/santa.ts
-    const { texto: respuestaSanta, fuente } = await generarRespuesta(
-      carta,
-      duendeAsignado,
-      estadoRenos,
-    );
+    const {
+      texto: respuestaSanta,
+      fuente,
+      metricas,
+    } = await generarRespuesta(carta, duendeAsignado, estadoRenos);
 
     // Clase 3: guarda la carta en la base de datos (Firestore o fichero local).
     let registro = null;
@@ -85,6 +85,13 @@ export async function POST(req: Request) {
         mensaje: carta.mensaje,
         respuestaSanta,
         fuente,
+        modeloUsado: metricas?.modeloUsado,
+        viaIa: metricas?.via,
+        tokensEntrada: metricas?.tokensEntrada,
+        tokensSalida: metricas?.tokensSalida,
+        tokensPensamiento: metricas?.tokensPensamiento,
+        tokensTotales: metricas?.tokensTotales,
+        costeEstimadoUsd: metricas?.costeEstimadoUsd,
       });
     } catch (error) {
       // La carta se responde igual aunque el guardado falle (p. ej. sin credenciales).
@@ -97,6 +104,8 @@ export async function POST(req: Request) {
       success: true,
       respuestaSanta,
       fuente,
+      // Medidor de gasto (solo contadores): util para scripts/probar-gasto.mjs
+      metricas: metricas ?? null,
       idCarta: registro?.id ?? null,
       guardadoEn: registro?.guardadoEn ?? null,
       detalles: {

@@ -14,7 +14,13 @@
 param(
   [string]$ProjectId = 'gdp-event-n54flx',
   [string]$Region = 'us-central1',
-  [string]$Service = 'correspondencia-santa'
+  [string]$Service = 'correspondencia-santa',
+  # Experimento de gasto (rama experimento/gasto-pro): por defecto se fuerza
+  # Vertex AI/ADC primero, con el modelo Pro y salida larga. Para la ruta
+  # clasica con API key: -UsarVertex 0 -Modelo gemini-3.8-flash -MaxOutputTokens 500
+  [string]$Modelo = 'gemini-3.1-pro-preview',
+  [string]$UsarVertex = '1',
+  [int]$MaxOutputTokens = 1500
 )
 
 $ErrorActionPreference = 'Stop'
@@ -123,7 +129,7 @@ Invoke-Gcloud -Paso 'Desplegando en Cloud Run (puede tardar unos minutos)' -Argu
   "--project=$ProjectId", "--region=$Region", '--source=.',
   '--allow-unauthenticated', '--min-instances=0', '--max-instances=2',
   '--cpu=1', '--memory=512Mi',
-  '--set-env-vars', "USE_FIRESTORE=1,GOOGLE_CLOUD_PROJECT=$ProjectId,FIRESTORE_COLLECTION=cartas,ADMIN_TOKEN=$adminToken",
+  '--set-env-vars', "USE_FIRESTORE=1,GOOGLE_CLOUD_PROJECT=$ProjectId,FIRESTORE_COLLECTION=cartas,ADMIN_TOKEN=$adminToken,GEMINI_MODEL=$Modelo,SANTA_USAR_VERTEX=$UsarVertex,GEMINI_MAX_OUTPUT_TOKENS=$MaxOutputTokens",
   '--set-secrets', 'GEMINI_API_KEY=gemini-api-key:latest'
 )
 

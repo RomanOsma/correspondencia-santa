@@ -26,6 +26,14 @@ export interface CartaGuardada {
   mensaje?: string;
   respuestaSanta: string;
   fuente: 'gemini' | 'plantilla';
+  // Medidor de gasto (rama experimento/gasto-pro): solo contadores, sin contenido extra.
+  modeloUsado?: string;
+  viaIa?: string;
+  tokensEntrada?: number;
+  tokensSalida?: number;
+  tokensPensamiento?: number;
+  tokensTotales?: number;
+  costeEstimadoUsd?: number;
   guardadoEn: string; // 'firestore' | 'local'
   fecha: string; // ISO
 }

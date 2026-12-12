@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+/*
+ * Prueba de gasto del experimento de credito (rama experimento/gasto-pro).
+ *
+ * Manda N cartas sinteticas a POST /api/carta, en tandas paralelas, y suma
+ * los contadores que devuelve la API (tokens y coste estimado). Solo
+ * imprime totales, nunca el contenido de las respuestas.
+ *
+ * OJO: cada carta con IA es una llamada real y puede costar dinero si el
+ * destino es el despliegue en Google Cloud con el credito del evento.
+ * Sirve justo para eso: extrapolar cuantas cartas equivalen a 5 USD.
+ *
+ * Uso:
+ *   node scripts/probar-gasto.mjs --cartas=20 --paralelo=5
+ *   node scripts/probar-gasto.mjs --cartas=100 --paralelo=10 --url=https://TU-URL.run.app
+ * Variables: SANTA_URL (defecto http://localhost:3000)
+ */
+const args = Object.fromEntries(
+  process.argv.slice(2).map((a) => {
+    const [k, v] = a.replace(/^--/, '').split('=');
+    return [k, v];
+  }),
+);
+const total = Math.max(1, Number.parseInt(args.cartas ?? '20', 10) || 20);
+const paralelo = Math.max(1, Number.parseInt(args.paralelo ?? '5', 10) || 5);
+const base = (args.url ?? process.env.SANTA_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+
+async function enviarCarta(i) {
+  const respuesta = await fetch(`${base}/api/carta`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      nombre: `PruebaGasto${i}`,
+      edad: 8,
+      ciudad: 'Caceres',
+      comportamiento: 'Excelente',
+      deseos: 'Un telescopio para ver las estrellas',
+      mensaje: 'Carta sintetica de prueba para medir el gasto del experimento.',
+    }),
+    signal: AbortSignal.timeout(180_000),
+  });
+  const datos = await respuesta.json().catch(() => ({}));
+  return { estado: respuesta.status, datos };
+}
+
+const inicio = Date.now();
+let ok = 0;
+let conGemini = 0;
+let conPlantilla = 0;
+let fallos = 0;
+let tokensEntrada = 0;
+let tokensSalida = 0;
+let tokensPensamiento = 0;
+let costeUsd = 0;
+
+for (let desde = 1; desde <= total; desde += paralelo) {
+  const lote = Array.from(
+    { length: Math.min(paralelo, total - desde + 1) },
+    (_, j) => desde + j,
+  );
+  const resultados = await Promise.allSettled(lote.map(enviarCarta));
+  for (const r of resultados) {
+    if (r.status !== 'fulfilled' || r.value.estado !== 200 || !r.value.datos.success) {
+      fallos++;
+      continue;
+    }
+    ok++;
+    if (r.value.datos.fuente === 'gemini') conGemini++;
+    else conPlantilla++;
+    const m = r.value.datos.metricas ?? {};
+    tokensEntrada += m.tokensEntrada ?? 0;
+    tokensSalida += m.tokensSalida ?? 0;
+    tokensPensamiento += m.tokensPensamiento ?? 0;
+    costeUsd += m.costeEstimadoUsd ?? 0;
+  }
+  console.log(`...hechas ${Math.min(desde + paralelo - 1, total)}/${total}`);
+}
+
+const segundos = ((Date.now() - inicio) / 1000).toFixed(1);
+const costeMedio = conGemini > 0 ? costeUsd / conGemini : 0;
+console.log('\n=== RESUMEN DE GASTO (solo contadores) ===');
+console.log(`destino: ${base}`);
+console.log(`cartas enviadas: ${total} | ok: ${ok} | fallos: ${fallos}`);
+console.log(`fuente gemini: ${conGemini} | plantilla: ${conPlantilla}`);
+console.log(`tiempo total: ${segundos} s`);
+console.log(`tokens entrada: ${tokensEntrada} | salida: ${tokensSalida} | pensamiento: ${tokensPensamiento}`);
+console.log(`coste estimado IA: ${costeUsd.toFixed(6)} USD`);
+if (costeMedio > 0) {
+  console.log(`coste medio por carta IA: ${costeMedio.toFixed(6)} USD`);
+  console.log(`proyeccion: 5 USD equivalen a aprox. ${Math.floor(5 / costeMedio)} cartas IA`);
+} else {
+  console.log('coste medio: sin datos (revisa que haya metricas y que la IA responda)');
+}
