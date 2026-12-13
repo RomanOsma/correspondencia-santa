@@ -2,7 +2,7 @@
 
 ![Correspondencia de Santa: web navideña con Gemini como Santa y cartas en Firestore](assets/banner-santa.png)
 
-**Demo en vivo:** https://correspondencia-santa-897856404371.us-central1.run.app (Cloud Run; puede tardar unos segundos en responder si el servicio estaba dormido)
+**Demo en vivo:** https://correspondencia-santa-fto2cuw2ha-uc.a.run.app (Cloud Run; puede tardar unos segundos en responder si el servicio estaba dormido)
 
 ![Captura de la web de la Correspondencia de Santa en local: formulario de la carta y buzón de respuestas](docs/demo-santa.png)
 
@@ -29,7 +29,7 @@ Cartas guardadas consultadas desde la administración (Firestore):
 | **Clase 2** (Lun 14) | Gemini convertido en Santa con un *system prompt* (`src/lib/santa-prompt.ts`). Llamada REST a `generativelanguage.googleapis.com` desde `src/lib/gemini.ts`. Si no hay clave o falla, responde una plantilla de respaldo equivalente. |
 | **Tarea práctica 2** (Mar 15) | El system prompt completo y razonado está en [`docs/SYSTEM_PROMPT.md`](docs/SYSTEM_PROMPT.md), listo para compartir. |
 | **Clase 3** (Jue 17) | Las cartas se guardan en **Firestore** (Google Cloud) vía `src/lib/cartas-store.ts`, colección `cartas`. Sin Firestore configurado, se guardan en `data/cartas.json` para desarrollo local. |
-| **Guía MCP** (Dom 13) | Plantilla de preparación en [`docs/MCP.md`](docs/MCP.md) (se completa siguiendo la guía oficial cuando se publique). |
+| **Guía MCP** (Dom 13) | Servidor oficial `@google-cloud/gcloud-mcp` registrado en `.mcp.json` (Claude Code) y `.vscode/mcp.json` (VS Code); guía y pruebas de solo lectura en [`docs/MCP.md`](docs/MCP.md). |
 | **Entregable final** (Vie 18) | Este README + URL pública desplegada. |
 
 ## Mejoras extra respecto a la primera versión
@@ -185,6 +185,6 @@ src/
     correo.ts                Envío opcional por SendGrid
 docs/
   SYSTEM_PROMPT.md           Prompt explicado para compartir
-  MCP.md                     Preparación de la guía MCP
+  MCP.md                     Guía Día 7: MCP de Google Cloud en el editor
   GASTO-CREDITO.md           Guía del experimento de gasto del crédito de 5 $
 ```

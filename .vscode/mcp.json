@@ -1,0 +1,11 @@
+{
+  "servers": {
+    "google-cloud": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@google-cloud/gcloud-mcp"
+      ]
+    }
+  }
+}

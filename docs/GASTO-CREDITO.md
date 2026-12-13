@@ -39,10 +39,12 @@ Cloud Run con `min-instances=0` apenas suma: no es la palanca del gasto.
 ## Receta para esta noche (con el credito nuevo activo)
 
 1. Reclamar el credito (cuenta de facturacion temporal nueva, 24 h).
-2. Reenlazar el proyecto viejo a la cuenta nueva (o crear proyecto nuevo):
-   `gcloud billing projects link gdp-event-n54flx --billing-account=ID_NUEVO`
-   y verificar `billingEnabled=True`. Si el enlace falla, plan B: proyecto
-   nuevo y pasar `-ProjectId` al script de despliegue.
+2. Reenlazar el proyecto experimental a la cuenta nueva (o crear proyecto nuevo):
+   `gcloud billing projects link gdp-event-v2ugjf --billing-account=ID_NUEVO`
+   y verificar `billingEnabled=True`. (El `gdp-event-n54flx` del 11-dic quedó
+   como despliegue estable; el experimental del 12-dic vive en `v2ugjf`, con
+   la facturación del 13-dic ya enlazada.)
+   Si el enlace falla, plan B: proyecto nuevo y pasar `-ProjectId` al script de despliegue.
 3. Crear una API key de Gemini API en AI Studio **bajo ese proyecto**
    (solo Generative Language API). La clave se escribe en la terminal
    cuando la pida el script; nunca en el chat ni en el codigo.
