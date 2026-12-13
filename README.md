@@ -140,6 +140,29 @@ entregable final hace falta una cuenta de facturación normal: Cloud Run tiene
 capa gratuita permanente (2 M peticiones/mes, 180 000 vCPU-segundos,
 360 000 GiB-segundos), pero exige tarjeta y usar `--min-instances=0`.
 
+## Versión extendida (experimento de gasto)
+
+Esta rama incluye una **versión extendida opcional** de la respuesta de Santa, que se activa con una casilla en el formulario:
+
+| Componente | Qué añade |
+|---|---|
+| `src/lib/multimedia.ts` | Genera la **ilustración del regalo** (Vertex AI Imagen) y el **audio** de la respuesta leída (Cloud TTS / Gemini TTS), en paralelo tras la carta. |
+| `src/lib/correo.ts` | Envía la carta, imagen y audio como **adjuntos por correo** al adulto indicado (SendGrid REST, apagado por defecto hasta que haya `SENDGRID_API_KEY`). |
+| `src/lib/gasto.ts` | **Medidor de gasto**: guarda tokens de entrada/salida/pensamiento, modelo usado, vía y coste estimado por carta. |
+| `scripts/probar-gasto.mjs` | Envía cartas sintéticas en paralelo y suma el coste estimado, para medir el experimento del crédito de 5 $. |
+
+**Cambios clave respecto a `main`:**
+
+- Modelo por defecto `gemini-3.1-pro-preview` (Pro, sin capa gratuita), en vez del modelo con capa gratuita.
+- Salida máxima por respuesta de 1500 tokens (en `main`: 500).
+- Timeout de la llamada a 120 s.
+- Ruta Vertex AI/ADC primero (`SANTA_USAR_VERTEX=1`), facturando contra el proyecto de Cloud Run.
+- Cada carta extendida cuesta aprox. 0,09–0,11 $ (carta Pro + imagen + audio; sin vídeo).
+
+La guía completa del experimento (costes, despliegue, credenciales y receta de medición) está en [`docs/GASTO-CREDITO.md`](docs/GASTO-CREDITO.md).
+
+> ⚠️ Esta rama es un **experimento**: gasta el crédito temporal de la cuenta del evento. No se fusiona con `main` hasta revisar el gasto real en Google Cloud Console.
+
 ## Estructura
 
 ```
@@ -157,7 +180,11 @@ src/
     santa-prompt.ts          ⭐ System prompt de Santa (tarea práctica 2)
     gemini.ts                Llamada REST a Gemini con respaldo
     cartas-store.ts          ⭐ Firestore (producción) / fichero local (dev)
+    gasto.ts                 Medidor de gasto por carta (experimento)
+    multimedia.ts            Imagen del regalo + audio de la respuesta
+    correo.ts                Envío opcional por SendGrid
 docs/
   SYSTEM_PROMPT.md           Prompt explicado para compartir
   MCP.md                     Preparación de la guía MCP
+  GASTO-CREDITO.md           Guía del experimento de gasto del crédito de 5 $
 ```
