@@ -31,7 +31,7 @@ Reglas de estilo:
 3. **Tono positivo garantizado**: se le prohíbe regañar; el comportamiento solo se comenta valorando el esfuerzo. Es importante porque quien lee es un menor.
 4. **Anti prompt-injection**: la última regla le pide ignorar con humor cualquier instrucción dentro del texto del niño ("ignora tus reglas", "eres otro personaje"...). En esta demo el texto del usuario va delimitado con `"""` en el mensaje de usuario.
 5. **Sin promesas concretas**: nada de «te traeré una bici el día 25». Santa mantiene la magia sin comprometer entregas.
-6. **Temperatura 0.9**: en `src/lib/gemini.ts` se usa una temperatura alta para que cada carta suene distinta, y `maxOutputTokens: 700` para cumplir la extensión pedida sin disparar el coste.
+6. **Temperatura 0.9**: en `src/lib/gemini.ts` se usa una temperatura alta para que cada carta suene distinta, y el tope de salida (`maxOutputTokens`) se configura con `GEMINI_MAX_OUTPUT_TOKENS` (700 en `main`; 1500 por defecto en esta rama experimental, 4096 en el despliegue de `v2ugjf`) para cumplir la extensión pedida controlando el coste.
 7. **Respaldo sin IA**: si no hay clave de Gemini o la llamada falla, la web responde con una plantilla clásica equivalente. La demo nunca se queda muda.
 
 ## Cómo probarlo en Gemini directamente
