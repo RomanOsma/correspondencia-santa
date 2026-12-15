@@ -139,29 +139,43 @@ export const SantaApp: React.FC = () => {
     }
   };
 
-  const playJingleSound = () => {
-    if (!soundEnabled) return;
+  // Desbloqueo extra: el primer toque/tecla en la pagina crea/reanuda el
+  // contexto (los eventos discretos de entrada son el gesto que Chrome
+  // acepta mejor; el submit no siempre cuenta).
+  useEffect(() => {
+    const unlock = () => ensureAudioContext();
+    document.addEventListener('pointerdown', unlock);
+    document.addEventListener('keydown', unlock);
+    return () => {
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  const playJingleSound = async (force = false) => {
+    if (!soundEnabled && !force) return;
     try {
       const audioCtx = ensureAudioContext();
       if (!audioCtx) return;
-      const now = audioCtx.currentTime;
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const now = audioCtx.currentTime + 0.03;
       
-      const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      const freqs = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50, 1318.51]; // C5 E5 G5 C6 G5 C6 E6: secuencia mas larga y audible
       freqs.forEach((freq, index) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + index * 0.12);
+        osc.frequency.setValueAtTime(freq, now + index * 0.18);
         
-        gain.gain.setValueAtTime(0.15, now + index * 0.12);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + index * 0.12 + 0.4);
+        gain.gain.setValueAtTime(0.15, now + index * 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + index * 0.18 + 0.4);
         
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         
-        osc.start(now + index * 0.12);
-        osc.stop(now + index * 0.12 + 0.4);
+        osc.start(now + index * 0.18);
+        osc.stop(now + index * 0.18 + 0.4);
       });
     } catch (err) {
       console.warn('No se pudo reproducir el sonido de los cascabeles:', err);
@@ -236,7 +250,7 @@ export const SantaApp: React.FC = () => {
         detalles: data.detalles,
         fuente: data.fuente,
       });
-      playJingleSound();
+      void playJingleSound();
       triggerConfetti();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error de conexión con el Polo Norte.');
@@ -290,8 +304,15 @@ export const SantaApp: React.FC = () => {
         <button
           type="button"
           onClick={() => {
-            if (!soundEnabled) ensureAudioContext();
-            setSoundEnabled(!soundEnabled);
+            if (!soundEnabled) {
+              ensureAudioContext();
+              setSoundEnabled(true);
+              // Pitido/prueba inmediata al activar: si se oye esto, el
+              // navegador y el dispositivo de audio estan bien.
+              void playJingleSound(true);
+            } else {
+              setSoundEnabled(false);
+            }
           }}
           className="mt-3 inline-flex items-center gap-2 text-xs text-amber-200/70 hover:text-amber-100 bg-white/5 hover:bg-white/10 px-3 py-1 rounded-full border border-white/10 transition"
         >

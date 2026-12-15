@@ -34,6 +34,28 @@ function Invoke-Gcloud {
   if ($LASTEXITCODE -ne 0) { throw "Fallo el paso: $Paso" }
 }
 
+# Lectura oculta de una clave con reintentos: si el pegado no llega como
+# teclas (foco en otro sitio, Ctrl+V en consola clasica...), devuelve vacio
+# sin quejarse. Aqui se avisa, se reintenta (max. 3), se recorta (Trim) y se
+# confirma SOLO la longitud recibida (nunca la clave). Devuelve '' si nadie.
+function Read-SecretValue {
+  param([string]$Prompt, [int]$Intentos = 3)
+  for ($i = 1; $i -le $Intentos; $i++) {
+    $secure = Read-Host $Prompt -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    if ($null -eq $plain) { $plain = '' }
+    $plain = $plain.Trim()
+    if ($plain.Length -gt 0) {
+      Write-Host "Clave recibida: $($plain.Length) caracteres (oculta)."
+      return $plain
+    }
+    Write-Host "AVISO: no ha llegado ninguna clave (0 caracteres). Haz clic en esta terminal y pega con el boton derecho del raton o Ctrl+Shift+V, o escribela a mano. Intento $i de $Intentos." -ForegroundColor Yellow
+  }
+  return ''
+}
+
 function Read-Default {
   param([string]$Prompt, [string]$Default)
   if ([string]::IsNullOrWhiteSpace($Default)) {
@@ -192,10 +214,7 @@ if (-not [string]::IsNullOrWhiteSpace($url)) {
 
 # 5) Clave de Gemini opcional -> Secret Manager (oculta, validada antes)
 if (Confirm 'Actualizar AHORA la clave de Gemini API en Secret Manager (se pide oculta)?' $false) {
-  $secure = Read-Host 'Pega tu GEMINI_API_KEY (no se mostrara)' -AsSecureString
-  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-  try { $apiKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+  $apiKey = Read-SecretValue 'Pega tu GEMINI_API_KEY (no se mostrara)'
   if (-not [string]::IsNullOrWhiteSpace($apiKey)) {
     try {
       $resp = Invoke-RestMethod -Uri 'https://generativelanguage.googleapis.com/v1beta/models' -Headers @{'x-goog-api-key' = $apiKey} -TimeoutSec 20
