@@ -115,11 +115,35 @@ export const SantaApp: React.FC = () => {
   };
 
   const responseCardRef = useRef<HTMLDivElement>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  // Los navegadores solo dejan sonar un AudioContext creado/reanudado con
+  // un gesto del usuario (clic). Lo creamos en handleSubmit (al pulsar
+  // Enviar) y lo reutilizamos al llegar la respuesta; si se crea tarde,
+  // nace suspendido y no suena (era el fallo del sonido "activado").
+  const ensureAudioContext = (): AudioContext | null => {
+    try {
+      if (!audioCtxRef.current) {
+        const Ctor =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!Ctor) return null;
+        audioCtxRef.current = new Ctor();
+      }
+      if (audioCtxRef.current.state === 'suspended') {
+        void audioCtxRef.current.resume();
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  };
 
   const playJingleSound = () => {
     if (!soundEnabled) return;
     try {
-      const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      const audioCtx = ensureAudioContext();
+      if (!audioCtx) return;
       const now = audioCtx.currentTime;
       
       const freqs = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
@@ -139,8 +163,8 @@ export const SantaApp: React.FC = () => {
         osc.start(now + index * 0.12);
         osc.stop(now + index * 0.12 + 0.4);
       });
-    } catch {
-      // Ignore audio autoplay/context restrictions silently
+    } catch (err) {
+      console.warn('No se pudo reproducir el sonido de los cascabeles:', err);
     }
   };
 
@@ -163,6 +187,10 @@ export const SantaApp: React.FC = () => {
       setError('Por favor cuéntanos tus deseos para esta Navidad.');
       return;
     }
+
+    // Gesto del usuario (clic en Enviar): crear/reanudar el AudioContext
+    // aqui, antes del await, para que los cascabeles suenen al responder.
+    if (soundEnabled) ensureAudioContext();
 
     setError(null);
     setLoading(true);
@@ -261,7 +289,10 @@ export const SantaApp: React.FC = () => {
         {/* Audio control button */}
         <button
           type="button"
-          onClick={() => setSoundEnabled(!soundEnabled)}
+          onClick={() => {
+            if (!soundEnabled) ensureAudioContext();
+            setSoundEnabled(!soundEnabled);
+          }}
           className="mt-3 inline-flex items-center gap-2 text-xs text-amber-200/70 hover:text-amber-100 bg-white/5 hover:bg-white/10 px-3 py-1 rounded-full border border-white/10 transition"
         >
           {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-rose-400" />}
