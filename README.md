@@ -2,7 +2,7 @@
 
 ![Correspondencia de Santa: web navideña con Gemini como Santa y cartas en Firestore](assets/banner-santa.png)
 
-**Demo en vivo:** https://correspondencia-santa-fto2cuw2ha-uc.a.run.app (Cloud Run; puede tardar unos segundos en responder si el servicio estaba dormido)
+**Demo en vivo:** https://correspondencia-santa-641474260956.us-central1.run.app (Cloud Run; puede tardar unos segundos en responder si el servicio estaba dormido)
 
 ![Captura de la web de la Correspondencia de Santa en local: formulario de la carta y buzón de respuestas](docs/demo-santa.png)
 
