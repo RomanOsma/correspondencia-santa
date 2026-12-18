@@ -1,28 +1,20 @@
 import { generarRespuestaConGemini } from './gemini';
-import {
-  crearMetricas,
-  instruccionExtension,
-  maxOutputTokensSanta,
-  type MetricasGasto,
-} from './gasto';
 import { SANTA_SYSTEM_PROMPT, buildCartaPrompt, type CartaParaPrompt } from './santa-prompt';
 
 /**
- * generarRespuesta: el corazón de Santa (guía del Día 4).
+ * generarRespuesta: el corazón de Santa.
  *
- * Orden de intentos (adelanto de IA de la guía):
+ * Orden de intentos:
  *  1. Gemini con clave API (modo sencillo, src/lib/gemini.ts)
  *  2. Gemini en Vertex AI sin claves: SDK oficial @google/genai con ADC
  *     (en Cloud Run la cuenta de servicio aporta las credenciales).
  *     Variables: GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION (def. global),
- *     GEMINI_MODEL (def. gemini-4-hydrogen en Vertex, como en la guía).
+ *     GEMINI_MODEL (def. gemini-3.1-pro-preview en Vertex).
  *  3. Plantilla clásica de respaldo: la web nunca se queda sin responder.
  */
 export interface RespuestaSanta {
   texto: string;
   fuente: 'gemini' | 'plantilla';
-  /** Medidor de gasto del experimento (tokens reales y coste estimado). */
-  metricas?: MetricasGasto;
 }
 
 export function generarRespuestaPlantilla(
@@ -75,9 +67,7 @@ Oficina de Correspondencia Mágica`;
 }
 
 /** Gemini en Vertex AI mediante el SDK oficial y ADC (sin API key). */
-async function generarConVertexAI(
-  carta: CartaParaPrompt,
-): Promise<{ texto: string; metricas: MetricasGasto } | null> {
+async function generarConVertexAI(carta: CartaParaPrompt): Promise<string | null> {
   const project =
     process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || undefined;
   if (!project) return null;
@@ -90,11 +80,11 @@ async function generarConVertexAI(
     const ai = new GoogleGenAI({ vertexai: true, project, location });
     const respuesta: any = await ai.models.generateContent({
       model: modelo,
-      contents: buildCartaPrompt(carta) + instruccionExtension(),
+      contents: buildCartaPrompt(carta),
       config: {
         systemInstruction: SANTA_SYSTEM_PROMPT,
         temperature: 0.9,
-        maxOutputTokens: maxOutputTokensSanta(),
+        maxOutputTokens: 500,
       },
     });
     const texto =
@@ -105,7 +95,7 @@ async function generarConVertexAI(
             .join('')
             .trim();
     if (texto.length <= 20) return null;
-    return { texto, metricas: crearMetricas(modelo, 'vertex', respuesta?.usageMetadata) };
+    return texto;
   } catch (error) {
     console.error('Vertex AI no disponible, se seguirá intentando el respaldo:', error);
     return null;
@@ -117,23 +107,12 @@ export async function generarRespuesta(
   duendeAsignado: string,
   estadoRenos: string,
 ): Promise<RespuestaSanta> {
-  // Experimento de credito: con SANTA_USAR_VERTEX=1 se factura primero
-  // contra el proyecto de Cloud Run (Vertex/ADC, cuenta temporal del
-  // evento) y la API key queda como respaldo. Sin esa variable, el orden
-  // clasico: primero API key (Gemini API), luego Vertex.
-  const intentarVertexPrimero = process.env.SANTA_USAR_VERTEX === '1';
+  // Orden clásico: primero API key (Gemini API), luego Vertex AI
+  const porGemini = await generarRespuestaConGemini(carta);
+  if (porGemini) return { texto: porGemini, fuente: 'gemini' };
 
-  const orden: Array<() => Promise<{ texto: string; metricas: MetricasGasto } | null>> =
-    intentarVertexPrimero
-      ? [() => generarConVertexAI(carta), () => generarRespuestaConGemini(carta)]
-      : [() => generarRespuestaConGemini(carta), () => generarConVertexAI(carta)];
-
-  for (const intentar of orden) {
-    const respuesta = await intentar();
-    if (respuesta) {
-      return { texto: respuesta.texto, fuente: 'gemini', metricas: respuesta.metricas };
-    }
-  }
+  const porVertex = await generarConVertexAI(carta);
+  if (porVertex) return { texto: porVertex, fuente: 'gemini' };
 
   return {
     texto: generarRespuestaPlantilla(carta, duendeAsignado, estadoRenos),
