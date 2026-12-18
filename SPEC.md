@@ -113,5 +113,9 @@ y, si hay clave, `geminiConfigurado: true`. Probar también en incógnito.
   base de datos consultable en `/admin/cartas`.
 - Pendiente de credenciales tuyas: clave de Gemini y cuenta de facturación
   normal para Firestore en la nube (los créditos del evento caducan en 24 h).
-- Pendiente de la guía del curso: configuración MCP (Dom 13), con plantilla
-  ya preparada en `docs/MCP.md`.
+- MCP (guía del Día 7, Dom 13): servidor oficial `@google-cloud/gcloud-mcp`
+  registrado en `.mcp.json` (Claude Code) y `.vscode/mcp.json` (VS Code);
+  detalle, reglas de seguridad y pruebas en `docs/MCP.md`. Pendiente solo la
+  verificación en el panel del editor. El crédito del evento del Dom 13 está
+  aún **sin reclamar**: la práctica MCP es de solo lectura, pero no se
+  desplegará ni se harán pruebas de gasto hasta reclamarlo.

@@ -14,7 +14,18 @@
 param(
   [string]$ProjectId = 'gdp-event-n54flx',
   [string]$Region = 'us-central1',
-  [string]$Service = 'correspondencia-santa'
+  [string]$Service = 'correspondencia-santa',
+  # Experimento de gasto (rama experimento/gasto-pro): por defecto se fuerza
+  # Vertex AI/ADC primero, con el modelo Pro, respuesta larga y tope alto.
+  # Para la ruta clasica con API key: -UsarVertex 0 -Modelo gemini-3.8-flash -MaxOutputTokens 500 -RespuestaLarga 0
+  [string]$Modelo = 'gemini-3.1-pro-preview',
+  [string]$UsarVertex = '1',
+  [int]$MaxOutputTokens = 4096,
+  [string]$RespuestaLarga = '1',
+  # Correo extendido opcional (SendGrid): remitente verificado. Si se pasa,
+  # el script pedira la clave oculta y la guardara como secreto. Sin este
+  # parametro no se envia ningun correo (la extendida se ve en pantalla).
+  [string]$SendGridFrom = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,6 +37,28 @@ function Invoke-Gcloud {
   Write-Host "`n==> $Paso" -ForegroundColor Cyan
   & gcloud @Argumentos
   if ($LASTEXITCODE -ne 0) { throw "Fallo el paso: $Paso" }
+}
+
+# Lectura oculta de una clave con reintentos: si el pegado no llega como
+# teclas (foco en otro sitio, Ctrl+V en consola clasica...), Read-Host -AsSecureString
+# devuelve vacio sin quejarse. Aqui se avisa, se reintenta (max. 3) y se
+# confirma SOLO la longitud recibida (nunca la clave). Devuelve '' si nadie.
+function Read-SecretValue {
+  param([string]$Prompt, [int]$Intentos = 3)
+  for ($i = 1; $i -le $Intentos; $i++) {
+    $secure = Read-Host $Prompt -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    if ($null -eq $plain) { $plain = '' }
+    $plain = $plain.Trim()
+    if ($plain.Length -gt 0) {
+      Write-Host "Clave recibida: $($plain.Length) caracteres (oculta)."
+      return $plain
+    }
+    Write-Host "AVISO: no ha llegado ninguna clave (0 caracteres). Haz clic en esta terminal y pega con el boton derecho del raton o Ctrl+Shift+V, o escribela a mano. Intento $i de $Intentos." -ForegroundColor Yellow
+  }
+  return ''
 }
 
 if (-not (Get-Command gcloud -ErrorAction SilentlyContinue)) {
@@ -70,11 +103,8 @@ if (-not $firestoreExiste) {
 }
 
 # 4) API key de Gemini -> Secret Manager (oculta, nunca al codigo)
-$secureKey = Read-Host 'Pega tu GEMINI_API_KEY nueva (no se mostrara)' -AsSecureString
-$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
-try { $apiKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
-if ([string]::IsNullOrWhiteSpace($apiKey)) { throw 'La API key esta vacia.' }
+$apiKey = Read-SecretValue 'Pega tu GEMINI_API_KEY nueva (no se mostrara)'
+if ([string]::IsNullOrWhiteSpace($apiKey)) { throw 'La API key esta vacia tras 3 intentos. Revisa el pegado en la terminal (boton derecho o Ctrl+Shift+V) y relanza el script.' }
 
 # Validar que la clave sirve para la Gemini API (no la de Agent Platform)
 try {
@@ -104,6 +134,36 @@ try {
   $apiKey = $null
 }
 
+# 4b) SendGrid opcional -> Secret Manager (oculta). Solo si -SendGridFrom.
+$sendGridSecretArg = $null
+if (-not [string]::IsNullOrWhiteSpace($SendGridFrom)) {
+  $sendGridKey = Read-SecretValue 'Pega tu SENDGRID_API_KEY (no se mostrara)'
+  if (-not [string]::IsNullOrWhiteSpace($sendGridKey)) {
+    $tmpSendGrid = Join-Path $env:TEMP 'santa-sendgrid-key.tmp'
+    try {
+      Set-Content -Path $tmpSendGrid -Value $sendGridKey -NoNewline -Encoding Ascii
+      $ErrorActionPreference = 'Continue'
+      gcloud secrets describe sendgrid-api-key --project=$ProjectId *> $null
+      $secretoSgExiste = ($LASTEXITCODE -eq 0)
+      $ErrorActionPreference = 'Stop'
+      if (-not $secretoSgExiste) {
+        Invoke-Gcloud -Paso 'Creando el secreto sendgrid-api-key' -Argumentos @(
+          'secrets', 'create', 'sendgrid-api-key', "--project=$ProjectId", '--replication-policy=automatic'
+        )
+      }
+      Invoke-Gcloud -Paso 'Guardando la clave de SendGrid en Secret Manager' -Argumentos @(
+        'secrets', 'versions', 'add', 'sendgrid-api-key', "--data-file=$tmpSendGrid", "--project=$ProjectId"
+      )
+      $sendGridSecretArg = 'SENDGRID_API_KEY=sendgrid-api-key:latest'
+    } finally {
+      Remove-Item $tmpSendGrid -ErrorAction SilentlyContinue
+      $sendGridKey = $null
+    }
+  } else {
+    Write-Host "AVISO: SendGrid omitido en este despliegue (sin clave tras 3 intentos). El correo extendido no se enviara hasta que haya clave y remitente configurados." -ForegroundColor Yellow
+  }
+}
+
 # 5) Permisos para la cuenta de servicio de Cloud Run
 $numeroProyecto = gcloud projects describe $ProjectId --format="value(projectNumber)"
 $cuentaServicio = "$numeroProyecto-compute@developer.gserviceaccount.com"
@@ -118,14 +178,39 @@ foreach ($rol in @('roles/secretmanager.secretAccessor', 'roles/datastore.user',
 $adminToken = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N').Substring(0, 16)
 
 # 7) Despliegue en Cloud Run (escala a cero: capa gratuita)
-Invoke-Gcloud -Paso 'Desplegando en Cloud Run (puede tardar unos minutos)' -Argumentos @(
-  'run', 'deploy', $Service,
-  "--project=$ProjectId", "--region=$Region", '--source=.',
-  '--allow-unauthenticated', '--min-instances=0', '--max-instances=2',
-  '--cpu=1', '--memory=512Mi',
-  '--set-env-vars', "USE_FIRESTORE=1,GOOGLE_CLOUD_PROJECT=$ProjectId,FIRESTORE_COLLECTION=cartas,ADMIN_TOKEN=$adminToken",
-  '--set-secrets', 'GEMINI_API_KEY=gemini-api-key:latest'
-)
+# OJO: --set-env-vars con una cadena gigante "CLAVE=valor,CLAVE=valor" se
+# rompe en PowerShell 5.1 ("Bad syntax for dict arg") si un valor trae @,
+# comas o comillas. Por eso las variables van en un fichero JSON temporal
+# (--env-vars-file), que gcloud lee tal cual y se borra al terminar.
+$envMap = [ordered]@{
+  USE_FIRESTORE = '1'
+  GOOGLE_CLOUD_PROJECT = $ProjectId
+  FIRESTORE_COLLECTION = 'cartas'
+  ADMIN_TOKEN = $adminToken
+  GEMINI_MODEL = $Modelo
+  SANTA_USAR_VERTEX = $UsarVertex
+  GEMINI_MAX_OUTPUT_TOKENS = "$MaxOutputTokens"
+  SANTA_RESPUESTA_LARGA = $RespuestaLarga
+}
+$secretVars = 'GEMINI_API_KEY=gemini-api-key:latest'
+if ($sendGridSecretArg) {
+  $envMap['SENDGRID_FROM'] = $SendGridFrom
+  $secretVars += ",$sendGridSecretArg"
+}
+$tmpEnvFile = Join-Path $env:TEMP 'santa-env-vars.json'
+[System.IO.File]::WriteAllText($tmpEnvFile, ($envMap | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
+try {
+  Invoke-Gcloud -Paso 'Desplegando en Cloud Run (puede tardar unos minutos)' -Argumentos @(
+    'run', 'deploy', $Service,
+    "--project=$ProjectId", "--region=$Region", '--source=.',
+    '--allow-unauthenticated', '--min-instances=0', '--max-instances=2',
+    '--cpu=1', '--memory=512Mi',
+    '--env-vars-file', $tmpEnvFile,
+    '--set-secrets', $secretVars
+  )
+} finally {
+  Remove-Item $tmpEnvFile -ErrorAction SilentlyContinue
+}
 
 $url = gcloud run services describe $Service --project=$ProjectId --region=$Region --format="value(status.url)"
 Write-Host "`nDesplegado. URL publica: $url" -ForegroundColor Green

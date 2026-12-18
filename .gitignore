@@ -32,3 +32,6 @@ data/
 # secretos
 .env.local
 .env*.local
+
+# configuración personal de Claude Code en este proyecto
+.claude/settings.local.json

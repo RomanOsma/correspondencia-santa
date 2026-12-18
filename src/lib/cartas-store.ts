@@ -26,6 +26,21 @@ export interface CartaGuardada {
   mensaje?: string;
   respuestaSanta: string;
   fuente: 'gemini' | 'plantilla';
+  // Medidor de gasto (rama experimento/gasto-pro): solo contadores, sin contenido extra.
+  modeloUsado?: string;
+  viaIa?: string;
+  tokensEntrada?: number;
+  tokensSalida?: number;
+  tokensPensamiento?: number;
+  tokensTotales?: number;
+  costeEstimadoUsd?: number;
+  // Version extendida (imagen + audio): solo contadores y estado del correo.
+  // Nunca se guarda el email ni los binarios en la ficha de la carta.
+  versionExtendida?: boolean;
+  costeMultimediaUsd?: number;
+  modeloImagen?: string;
+  modeloAudio?: string;
+  correoEnviado?: boolean;
   guardadoEn: string; // 'firestore' | 'local'
   fecha: string; // ISO
 }

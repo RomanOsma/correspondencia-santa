@@ -20,11 +20,30 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $envFile = Join-Path $root '.env.local'
 
-$secureKey = Read-Host 'Pega tu GEMINI_API_KEY nueva (no se mostrara)' -AsSecureString
-$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
-try { $apiKey = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
-if ([string]::IsNullOrWhiteSpace($apiKey)) { throw 'La API key esta vacia.' }
+# Lectura oculta con reintentos: si el pegado no llega como teclas (foco en
+# otro sitio, Ctrl+V en consola clasica...), devuelve vacio sin quejarse.
+# Aqui se avisa, se reintenta (max. 3), se recorta (Trim) y se confirma SOLO
+# la longitud recibida (nunca la clave). Devuelve '' si nadie.
+function Read-SecretValue {
+  param([string]$Prompt, [int]$Intentos = 3)
+  for ($i = 1; $i -le $Intentos; $i++) {
+    $secure = Read-Host $Prompt -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+    if ($null -eq $plain) { $plain = '' }
+    $plain = $plain.Trim()
+    if ($plain.Length -gt 0) {
+      Write-Host "Clave recibida: $($plain.Length) caracteres (oculta)."
+      return $plain
+    }
+    Write-Host "AVISO: no ha llegado ninguna clave (0 caracteres). Haz clic en esta terminal y pega con el boton derecho del raton o Ctrl+Shift+V, o escribela a mano. Intento $i de $Intentos." -ForegroundColor Yellow
+  }
+  return ''
+}
+
+$apiKey = Read-SecretValue 'Pega tu GEMINI_API_KEY nueva (no se mostrara)'
+if ([string]::IsNullOrWhiteSpace($apiKey)) { throw 'La API key esta vacia tras 3 intentos. Revisa el pegado en la terminal (boton derecho o Ctrl+Shift+V) y relanza el script.' }
 
 # Validar la clave contra la Gemini API antes de escribir nada
 try {

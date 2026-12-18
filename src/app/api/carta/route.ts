@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { generarRespuesta } from '@/lib/santa';
+import { generarMultimedia } from '@/lib/multimedia';
+import { enviarCorreoExtendido } from '@/lib/correo';
 import { guardarCarta } from '@/lib/cartas-store';
 
 export interface CartaRequestData {
@@ -9,6 +11,10 @@ export interface CartaRequestData {
   comportamiento?: string;
   deseos: string;
   mensaje?: string;
+  /** Version extendida: imagen del regalo + audio de la carta. */
+  versionExtendida?: boolean;
+  /** Correo de un adulto solo para este envio (no se guarda en la ficha). */
+  emailContacto?: string;
 }
 
 const DUENDES = [
@@ -62,16 +68,49 @@ export async function POST(req: Request) {
       mensaje: recortar(body.mensaje, LIMITE.mensaje) || undefined,
     };
 
+    const versionExtendida = body.versionExtendida === true;
+    const emailContacto = recortar(body.emailContacto, 254) || undefined;
+    if (
+      emailContacto &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailContacto)
+    ) {
+      return NextResponse.json(
+        { success: false, error: 'El correo de contacto no parece valido.' },
+        { status: 400 },
+      );
+    }
+
     const duendeAsignado = DUENDES[Math.floor(Math.random() * DUENDES.length)];
     const estadoRenos = RENOS[Math.floor(Math.random() * RENOS.length)];
 
     // Clase 2: Santa responde con Gemini (clave API o Vertex AI) y, si no
     // es posible, con la plantilla clásica. Ver src/lib/santa.ts
-    const { texto: respuestaSanta, fuente } = await generarRespuesta(
-      carta,
-      duendeAsignado,
-      estadoRenos,
-    );
+    const {
+      texto: respuestaSanta,
+      fuente,
+      metricas,
+    } = await generarRespuesta(carta, duendeAsignado, estadoRenos);
+
+    // Version extendida (opcional): imagen del regalo + audio de la carta,
+    // generados en paralelo tras el texto. Nunca bloquea la carta normal.
+    const multimedia = versionExtendida
+      ? await generarMultimedia(carta, respuestaSanta)
+      : null;
+    const costeMultimediaUsd = multimedia
+      ? Math.round((multimedia.costeImagenUsd + multimedia.costeAudioUsd) * 1_000_000) / 1_000_000
+      : 0;
+
+    // Correo (opcional): solo se usa el email para este envio, no se guarda.
+    const correo =
+      versionExtendida && emailContacto && multimedia
+        ? await enviarCorreoExtendido({
+            para: emailContacto,
+            nombre: carta.nombre,
+            respuestaTexto: respuestaSanta,
+            imagen: multimedia.imagen,
+            audio: multimedia.audio,
+          })
+        : null;
 
     // Clase 3: guarda la carta en la base de datos (Firestore o fichero local).
     let registro = null;
@@ -85,6 +124,18 @@ export async function POST(req: Request) {
         mensaje: carta.mensaje,
         respuestaSanta,
         fuente,
+        modeloUsado: metricas?.modeloUsado,
+        viaIa: metricas?.via,
+        tokensEntrada: metricas?.tokensEntrada,
+        tokensSalida: metricas?.tokensSalida,
+        tokensPensamiento: metricas?.tokensPensamiento,
+        tokensTotales: metricas?.tokensTotales,
+        costeEstimadoUsd: metricas?.costeEstimadoUsd,
+        versionExtendida,
+        costeMultimediaUsd: versionExtendida ? costeMultimediaUsd : undefined,
+        modeloImagen: multimedia?.modeloImagen,
+        modeloAudio: multimedia?.modeloAudio,
+        correoEnviado: correo?.enviado,
       });
     } catch (error) {
       // La carta se responde igual aunque el guardado falle (p. ej. sin credenciales).
@@ -97,6 +148,21 @@ export async function POST(req: Request) {
       success: true,
       respuestaSanta,
       fuente,
+      // Medidor de gasto (solo contadores): util para scripts/probar-gasto.mjs
+      metricas: metricas ?? null,
+      // Version extendida en pantalla (imagen y audio en base64) + estado correo
+      multimedia: multimedia
+        ? {
+            imagen: multimedia.imagen,
+            audio: multimedia.audio,
+            costeImagenUsd: multimedia.costeImagenUsd,
+            costeAudioUsd: multimedia.costeAudioUsd,
+            costeMultimediaUsd,
+            modeloImagen: multimedia.modeloImagen,
+            modeloAudio: multimedia.modeloAudio,
+          }
+        : null,
+      correo,
       idCarta: registro?.id ?? null,
       guardadoEn: registro?.guardadoEn ?? null,
       detalles: {

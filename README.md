@@ -2,7 +2,7 @@
 
 ![Correspondencia de Santa: web navideña con Gemini como Santa y cartas en Firestore](assets/banner-santa.png)
 
-**Demo en vivo:** https://correspondencia-santa-897856404371.us-central1.run.app (Cloud Run; puede tardar unos segundos en responder si el servicio estaba dormido)
+**Demo en vivo:** https://correspondencia-santa-641474260956.us-central1.run.app (Cloud Run; puede tardar unos segundos en responder si el servicio estaba dormido)
 
 ![Captura de la web de la Correspondencia de Santa en local: formulario de la carta y buzón de respuestas](docs/demo-santa.png)
 
@@ -29,7 +29,7 @@ Cartas guardadas consultadas desde la administración (Firestore):
 | **Clase 2** (Lun 14) | Gemini convertido en Santa con un *system prompt* (`src/lib/santa-prompt.ts`). Llamada REST a `generativelanguage.googleapis.com` desde `src/lib/gemini.ts`. Si no hay clave o falla, responde una plantilla de respaldo equivalente. |
 | **Tarea práctica 2** (Mar 15) | El system prompt completo y razonado está en [`docs/SYSTEM_PROMPT.md`](docs/SYSTEM_PROMPT.md), listo para compartir. |
 | **Clase 3** (Jue 17) | Las cartas se guardan en **Firestore** (Google Cloud) vía `src/lib/cartas-store.ts`, colección `cartas`. Sin Firestore configurado, se guardan en `data/cartas.json` para desarrollo local. |
-| **Guía MCP** (Dom 13) | Plantilla de preparación en [`docs/MCP.md`](docs/MCP.md) (se completa siguiendo la guía oficial cuando se publique). |
+| **Guía MCP** (Dom 13) | Servidor oficial `@google-cloud/gcloud-mcp` registrado en `.mcp.json` (Claude Code) y `.vscode/mcp.json` (VS Code); guía y pruebas de solo lectura en [`docs/MCP.md`](docs/MCP.md). |
 | **Entregable final** (Vie 18) | Este README + URL pública desplegada. |
 
 ## Mejoras extra respecto a la primera versión
@@ -140,6 +140,29 @@ entregable final hace falta una cuenta de facturación normal: Cloud Run tiene
 capa gratuita permanente (2 M peticiones/mes, 180 000 vCPU-segundos,
 360 000 GiB-segundos), pero exige tarjeta y usar `--min-instances=0`.
 
+## Versión extendida (experimento de gasto)
+
+Esta rama incluye una **versión extendida opcional** de la respuesta de Santa, que se activa con una casilla en el formulario:
+
+| Componente | Qué añade |
+|---|---|
+| `src/lib/multimedia.ts` | Genera la **ilustración del regalo** (Vertex AI Imagen) y el **audio** de la respuesta leída (Cloud TTS / Gemini TTS), en paralelo tras la carta. |
+| `src/lib/correo.ts` | Envía la carta, imagen y audio como **adjuntos por correo** al adulto indicado (SendGrid REST, apagado por defecto hasta que haya `SENDGRID_API_KEY`). |
+| `src/lib/gasto.ts` | **Medidor de gasto**: guarda tokens de entrada/salida/pensamiento, modelo usado, vía y coste estimado por carta. |
+| `scripts/probar-gasto.mjs` | Envía cartas sintéticas en paralelo y suma el coste estimado, para medir el experimento del crédito de 5 $. |
+
+**Cambios clave respecto a `main`:**
+
+- Modelo por defecto `gemini-3.1-pro-preview` (Pro, sin capa gratuita), en vez del modelo con capa gratuita.
+- Salida máxima por respuesta de 1500 tokens (en `main`: 500).
+- Timeout de la llamada a 120 s.
+- Ruta Vertex AI/ADC primero (`SANTA_USAR_VERTEX=1`), facturando contra el proyecto de Cloud Run.
+- Cada carta extendida cuesta aprox. 0,09–0,11 $ (carta Pro + imagen + audio; sin vídeo).
+
+La guía completa del experimento (costes, despliegue, credenciales y receta de medición) está en [`docs/GASTO-CREDITO.md`](docs/GASTO-CREDITO.md).
+
+> ⚠️ Esta rama es un **experimento**: gasta el crédito temporal de la cuenta del evento. No se fusiona con `main` hasta revisar el gasto real en Google Cloud Console.
+
 ## Estructura
 
 ```
@@ -157,7 +180,11 @@ src/
     santa-prompt.ts          ⭐ System prompt de Santa (tarea práctica 2)
     gemini.ts                Llamada REST a Gemini con respaldo
     cartas-store.ts          ⭐ Firestore (producción) / fichero local (dev)
+    gasto.ts                 Medidor de gasto por carta (experimento)
+    multimedia.ts            Imagen del regalo + audio de la respuesta
+    correo.ts                Envío opcional por SendGrid
 docs/
   SYSTEM_PROMPT.md           Prompt explicado para compartir
-  MCP.md                     Preparación de la guía MCP
+  MCP.md                     Guía Día 7: MCP de Google Cloud en el editor
+  GASTO-CREDITO.md           Guía del experimento de gasto del crédito de 5 $
 ```
